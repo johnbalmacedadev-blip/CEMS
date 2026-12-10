@@ -273,6 +273,7 @@ class VehicleStatusController extends Controller
             ], 422);
         }
 
+        $noteLine = null;
         if ($new !== $old) {
             $statusDetail->update([
                 'release_date' => $new,
@@ -280,18 +281,22 @@ class VehicleStatusController extends Controller
                     ? \Carbon\Carbon::parse($sale)->diffInDays(\Carbon\Carbon::parse($new))
                     : $statusDetail->days_from_reservation_to_release,
             ]);
-            $this->recordReleaseDateChange($vehicle, $old, $new, $userNote);
+            $noteLine = $this->recordReleaseDateChange($vehicle, $old, $new, $userNote);
             $vehicle->load('make', 'vehicleModel');
             $this->syncSalesAgentCommission($vehicle, $statusDetail->fresh());
             Cache::flush();
         } elseif ($userNote !== '') {
-            $vehicle->update(['notes' => trim(((string) $vehicle->notes)."\nRelease date note: ".$userNote)]);
+            $noteLine = 'Release date note saved on '.now()->format('F j, Y').': '.$userNote;
+            $vehicle->update(['notes' => trim(((string) $vehicle->notes)."\n".$noteLine)]);
+            Cache::flush();
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Release date saved.',
+            'message' => $noteLine ? 'Successfully saved.' : 'Release date is already '.$new.'.',
             'release_date' => $new,
+            'note' => $userNote,
+            'note_line' => $noteLine,
         ]);
     }
 
@@ -303,23 +308,32 @@ class VehicleStatusController extends Controller
     /**
      * Note an edited date on the vehicle and move its row in the reports' Excel snapshot.
      */
-    private function recordReleaseDateChange(Vehicle $vehicle, ?string $old, string $new, string $userNote = ''): void
+    private function recordReleaseDateChange(Vehicle $vehicle, ?string $old, string $new, string $userNote = ''): string
     {
-        if ($old) {
-            $note = sprintf(
+        $note = $old
+            ? sprintf(
                 'Release date changed from %s to %s on %s.',
                 \Carbon\Carbon::parse($old)->format('F j, Y'),
                 \Carbon\Carbon::parse($new)->format('F j, Y'),
                 now()->format('F j, Y')
-            ).($userNote !== '' ? ' Note: '.$userNote : '');
-            $vehicle->update(['notes' => trim(((string) $vehicle->notes)."\n".$note)]);
+            )
+            : sprintf(
+                'Release date set to %s on %s.',
+                \Carbon\Carbon::parse($new)->format('F j, Y'),
+                now()->format('F j, Y')
+            );
+        if ($userNote !== '') {
+            $note .= ' Note: '.$userNote;
         }
+        $vehicle->update(['notes' => trim(((string) $vehicle->notes)."\n".$note)]);
 
         try {
             \App\Support\ExcelUnitReconcile::moveSnapshotRelease((string) $vehicle->plate_number, $old, $new);
         } catch (\Throwable $e) {
             report($e);
         }
+
+        return $note;
     }
 
     /**

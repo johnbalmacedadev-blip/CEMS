@@ -564,9 +564,10 @@ class VehicleController extends Controller
             ]);
             fputcsv($out, $headers);
             foreach ($vehicles as $v) {
-                $displayStatus = ($v->status === 'Forfeited' || $v->forfeitDetails->count() > 0)
-                    ? 'Forfeited'
-                    : (string) $v->status;
+                $displayStatus = (string) $v->status;
+                if ($v->forfeitDetails->count() > 0 && $displayStatus !== 'Forfeited') {
+                    $displayStatus .= ' (Forfeit history)';
+                }
                 $makeLabel = is_object($v->make) && isset($v->make->name)
                     ? $v->make->name
                     : (is_string($v->make) ? $v->make : (string) ($v->getAttributes()['make'] ?? ''));
@@ -752,13 +753,6 @@ class VehicleController extends Controller
                 'excelAvailableTotal',
                 'excelAvailableExtraCount'
             ));
-        }
-
-        // Sync status to Forfeited for any vehicle that has forfeit details (skip archived)
-        if (Schema::hasTable('vehicle_forfeit_details')) {
-            Vehicle::whereHas('forfeitDetails')
-                ->whereNotIn('status', ['Forfeited', 'Archived'])
-                ->update(['status' => 'Forfeited']);
         }
 
         $excelReleaseContext = ExcelUnitReconcile::releasedDateFilterContext($request);
@@ -1842,9 +1836,7 @@ class VehicleController extends Controller
             ->get(['id', 'plate_number', 'make', 'model', 'year', 'status']);
 
         return response()->json($vehicles->map(function (Vehicle $vehicle) {
-            $displayStatus = ($vehicle->status === 'Forfeited' || $vehicle->forfeitDetails->isNotEmpty())
-                ? 'Forfeited'
-                : $vehicle->status;
+            $displayStatus = $vehicle->status;
 
             return [
                 'id' => $vehicle->id,

@@ -388,6 +388,18 @@ def main():
     OUT.write_text(json.dumps(payload), encoding="utf-8")
     print(f"Wrote {OUT} ({OUT.stat().st_size} bytes)")
 
+    # Purchase-prices released tabs are a different workbook. Fold November and
+    # December 2026 releases in so Car Sales does not stop at the units file.
+    import importlib.util
+
+    merge_path = Path(__file__).with_name("merge_purchase_prices_released.py")
+    if merge_path.is_file():
+        spec = importlib.util.spec_from_file_location("merge_purchase_prices_released", merge_path)
+        if spec and spec.loader:
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.merge_into_snapshot(OUT)
+
 
 if __name__ == "__main__":
     main()

@@ -479,7 +479,7 @@
                                             <div class="sales-pnl-label">{{ $item['label'] }}</div>
                                             <div class="sales-pnl-value {{ ($item['label'] ?? '') === 'Total Net' ? ((float)($item['value'] ?? 0) < 0 ? 'text-danger' : 'text-success') : 'text-dark' }}">
                                                 @if(!empty($item['is_currency']))
-                                                    ₱{{ number_format((float) $item['value'], 2) }}
+                                                    ₱{{ number_format((float) $item['value'], 0) }}
                                                 @else
                                                     {{ number_format((float) $item['value'], 0) }}
                                                 @endif
@@ -490,7 +490,7 @@
                             @else
                                 <div class="sales-kpi-value mb-0">
                                     @if(!empty($card['is_currency']))
-                                        ₱{{ number_format((float) $card['value'], 2) }}
+                                        ₱{{ number_format((float) $card['value'], 0) }}
                                     @else
                                         {{ is_float($card['value']) || str_contains((string) $card['value'], '.')
                                             ? number_format((float) $card['value'], 1)
@@ -503,6 +503,9 @@
                                             <div>{{ $loc['label'] }}: <strong>{{ number_format((int) ($loc['count'] ?? 0)) }}</strong></div>
                                         @endforeach
                                     </div>
+                                @endif
+                                @if(($card['key'] ?? '') === 'units_released' && (int) ($card['loss_count'] ?? 0) > 0)
+                                    <div class="text-danger fw-semibold mt-1">Not profitable: {{ number_format((int) $card['loss_count']) }}</div>
                                 @endif
                             @endif
                         </div>
@@ -529,10 +532,10 @@
                                         <tr class="{{ !empty($locRow['is_total']) ? 'table-light fw-bold' : '' }}">
                                             <td>{{ $locRow['label'] }}</td>
                                             <td class="text-end">{{ number_format((int) ($locRow['units'] ?? 0)) }}</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['gross'] ?? 0), 2) }}</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['miscellaneous'] ?? 0), 2) }}</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['costs'] ?? 0), 2) }}</td>
-                                            <td class="text-end text-nowrap {{ ((float) ($locRow['net'] ?? 0)) < 0 ? 'text-danger' : '' }}">₱{{ number_format((float) ($locRow['net'] ?? 0), 2) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['gross'] ?? 0), 0) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['miscellaneous'] ?? 0), 0) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format((float) ($locRow['costs'] ?? 0), 0) }}</td>
+                                            <td class="text-end text-nowrap {{ ((float) ($locRow['net'] ?? 0)) < 0 ? 'text-danger' : '' }}">₱{{ number_format((float) ($locRow['net'] ?? 0), 0) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -546,7 +549,7 @@
                                                 <td colspan="2" class="fw-bold text-uppercase small">{{ $line['label'] ?? '' }}</td>
                                             </tr>
                                         @else
-                                            <tr>
+                                            <tr class="{{ ($line['label'] ?? '') === 'Not profitable' ? 'text-danger' : '' }}">
                                                 <td>{{ $line['label'] ?? '' }}</td>
                                                 <td class="text-end fw-semibold text-nowrap">{{ $line['value'] ?? '' }}</td>
                                             </tr>
@@ -559,8 +562,31 @@
                         @if(!empty($card['detail']['units']))
                             @php
                                 $releasedUnits = collect($card['detail']['units']);
-                                $releasedRevenue = (float) $releasedUnits->sum('gross_revenue');
-                                $releasedCosts = (float) $releasedUnits->sum('unit_cost');
+                                $releasedMoney = function ($units) {
+                                    $profit = 0.0;
+                                    foreach ($units as $unit) {
+                                        $rowProfit = ($unit['excel_profit'] !== null && $unit['excel_profit'] !== '')
+                                            ? (float) $unit['excel_profit']
+                                            : ((float) ($unit['gross_revenue'] ?? 0) - (float) ($unit['unit_cost'] ?? 0));
+                                        $isLoss = ! empty($unit['not_profitable']) || $rowProfit < 0;
+                                        $profit += $isLoss ? 0.0 : $rowProfit;
+                                    }
+
+                                    return [
+                                        'count' => count($units),
+                                        'sold' => (float) collect($units)->sum('sold_price'),
+                                        'costs' => (float) collect($units)->sum('unit_cost'),
+                                        'revenue' => (float) collect($units)->sum('gross_revenue'),
+                                        'profit' => $profit,
+                                    ];
+                                };
+                                $locationOrder = ['Annex' => 0, 'Flagship' => 1];
+                                $locationTotals = $releasedUnits
+                                    ->groupBy(fn ($unit) => trim((string) ($unit['location'] ?? '')) ?: 'No Location')
+                                    ->map(fn ($units, $name) => ['name' => $name] + $releasedMoney($units))
+                                    ->sortBy(fn ($row) => sprintf('%02d-%s', $locationOrder[$row['name']] ?? 50, $row['name']))
+                                    ->values();
+                                $releasedTotals = $releasedMoney($releasedUnits);
                             @endphp
                             <h6 class="mt-4 mb-2">Released cars ({{ number_format($releasedUnits->count()) }})</h6>
                             <div class="sales-units-list">
@@ -581,15 +607,21 @@
                                     <tbody>
                                         @foreach($releasedUnits as $unit)
                                             @php
-                                                $unitProfit = (float) ($unit['gross_revenue'] ?? 0) - (float) ($unit['unit_cost'] ?? 0);
+                                                $unitProfit = ($unit['excel_profit'] !== null && $unit['excel_profit'] !== '')
+                                                    ? (float) $unit['excel_profit']
+                                                    : ((float) ($unit['gross_revenue'] ?? 0) - (float) ($unit['unit_cost'] ?? 0));
+                                                $isLoss = ! empty($unit['not_profitable']) || $unitProfit < 0;
                                             @endphp
-                                            <tr class="sales-units-list__row">
+                                            <tr class="sales-units-list__row {{ $isLoss ? 'sales-unit-loss' : '' }}">
                                                 <td class="text-end text-muted">{{ $loop->iteration }}</td>
                                                 <td class="text-nowrap">
                                                     @if(!empty($unit['vehicle_id']))
                                                         <a href="{{ route('vehicles.show', $unit['vehicle_id']) }}" target="_blank" rel="noopener">{{ $unit['plate'] }}</a>
                                                     @else
                                                         {{ $unit['plate'] !== '' ? $unit['plate'] : 'No plate' }}
+                                                    @endif
+                                                    @if($isLoss)
+                                                        <span class="badge bg-danger ms-1">Not profitable</span>
                                                     @endif
                                                 </td>
                                                 <td>{{ $unit['unit_label'] ?? '' }}</td>
@@ -601,20 +633,33 @@
                                                         <span class="badge text-bg-warning">Not released{{ ($unit['status'] ?? '') === 'Reserved' ? ' (Reserved)' : '' }}</span>
                                                     @endif
                                                 </td>
-                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['sold_price'] ?? 0), 2) }}</td>
-                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['unit_cost'] ?? 0), 2) }}</td>
-                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['gross_revenue'] ?? 0), 2) }}</td>
-                                                <td class="text-end text-nowrap {{ $unitProfit < 0 ? 'text-danger' : '' }}">₱{{ number_format($unitProfit, 2) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['sold_price'] ?? 0), 0) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['unit_cost'] ?? 0), 0) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format((float) ($unit['gross_revenue'] ?? 0), 0) }}</td>
+                                                @if($isLoss)
+                                                    <td class="text-end text-nowrap" title="Actual loss: ₱{{ number_format($unitProfit, 0) }}">₱0</td>
+                                                @else
+                                                    <td class="text-end text-nowrap">₱{{ number_format($unitProfit, 0) }}</td>
+                                                @endif
                                             </tr>
                                         @endforeach
                                     </tbody>
                                     <tfoot class="table-light fw-bold">
+                                        @foreach($locationTotals as $locationTotal)
+                                            <tr>
+                                                <td colspan="5">{{ $locationTotal['name'] }} total ({{ number_format($locationTotal['count']) }})</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format($locationTotal['sold'], 0) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format($locationTotal['costs'], 0) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format($locationTotal['revenue'], 0) }}</td>
+                                                <td class="text-end text-nowrap">₱{{ number_format($locationTotal['profit'], 0) }}</td>
+                                            </tr>
+                                        @endforeach
                                         <tr>
-                                            <td colspan="5">Total</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format((float) $releasedUnits->sum('sold_price'), 2) }}</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format($releasedCosts, 2) }}</td>
-                                            <td class="text-end text-nowrap">₱{{ number_format($releasedRevenue, 2) }}</td>
-                                            <td class="text-end text-nowrap {{ ($releasedRevenue - $releasedCosts) < 0 ? 'text-danger' : '' }}">₱{{ number_format($releasedRevenue - $releasedCosts, 2) }}</td>
+                                            <td colspan="5">Total ({{ number_format($releasedTotals['count']) }})</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format($releasedTotals['sold'], 0) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format($releasedTotals['costs'], 0) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format($releasedTotals['revenue'], 0) }}</td>
+                                            <td class="text-end text-nowrap">₱{{ number_format($releasedTotals['profit'], 0) }}</td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -949,6 +994,12 @@
 
 @section('styles')
 <style>
+.sales-unit-loss,
+.sales-unit-loss > td,
+.table-striped > tbody > tr.sales-unit-loss > td {
+    background-color: #f8d7da !important;
+    color: #842029;
+}
 .sales-chart-wrap {
     position: relative;
     height: 280px;
@@ -1014,10 +1065,16 @@ tr.car-sales-row:hover > td {
     top: 0;
     z-index: 1;
 }
-.sales-units-list tfoot td {
+.sales-units-list tfoot {
     position: sticky;
     bottom: 0;
     z-index: 1;
+}
+.sales-units-list tfoot td {
+    background-color: #f8f9fa;
+}
+.sales-units-list tfoot tr:last-child td {
+    border-top: 2px solid #adb5bd;
 }
 .sales-summary-card:hover,
 .sales-summary-card:focus {
@@ -1178,18 +1235,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (!list.length) return html + '<p class="small text-muted mb-0">None in this range.</p></div>';
                 html += '<div class="car-sales-compare-list border border-' + opts.tone + ' rounded"><table class="table table-sm table-striped align-middle mb-0">'
                     + '<thead class="table-light"><tr><th style="width:3rem;">#</th><th>Plate</th><th>Unit</th><th>Year</th><th>Status</th><th>Location</th>'
-                    + '<th class="text-nowrap">' + opts.dateLabel + '</th><th class="text-end text-nowrap">Sold Price</th><th>' + opts.matchLabel + '</th></tr></thead><tbody>';
+                    + '<th class="text-nowrap">' + opts.dateLabel + '</th><th class="text-end text-nowrap">Sales Price</th><th class="text-end text-nowrap">Total Profit</th><th>' + opts.matchLabel + '</th></tr></thead><tbody>';
                 list.forEach(function (unit, index) {
                     const plate = esc(unit.plate || '—');
                     const plateCell = unit.url ? '<a href="' + esc(unit.url) + '" class="fw-semibold text-decoration-none" target="_blank" rel="noopener">' + plate + '</a>' : plate;
                     const matched = otherKeys.has(key(unit));
+                    const outsideLabel = opts.matchNo + (opts.showSaleDate && unit.sale_date_label ? ' · ' + unit.sale_date_label : '');
+                    const profit = Number(unit.total_profit || 0);
+                    const isLoss = !!(unit.not_profitable || profit < 0);
+                    const profitCell = isLoss
+                        ? '<td class="text-end text-nowrap" title="Actual loss: ' + money(profit) + '">' + money(0) + '</td>'
+                        : '<td class="text-end text-nowrap">' + money(profit) + '</td>';
                     html += '<tr><td>' + (index + 1) + '</td><td>' + plateCell + '</td><td>' + esc(unit.name || 'Unknown unit') + '</td><td>' + esc(unit.year || '—') + '</td>'
                         + '<td>' + esc(unit.status || '—') + '</td><td>' + esc(unit.location || '—') + '</td><td class="text-nowrap">' + esc(unit.event_date_label || unit.event_date || '—') + '</td>'
-                        + '<td class="text-end text-nowrap">' + money(unit.sold_price) + '</td>'
-                        + '<td>' + (matched ? '<span class="badge text-bg-light border">' + opts.matchYes + '</span>' : '<span class="badge text-bg-warning">' + opts.matchNo + '</span>') + '</td></tr>';
+                        + '<td class="text-end text-nowrap">' + money(unit.sales_price) + '</td>'
+                        + profitCell
+                        + '<td>' + (matched ? '<span class="badge text-bg-light border">' + opts.matchYes + '</span>' : '<span class="badge text-bg-warning">' + esc(outsideLabel) + '</span>') + '</td></tr>';
                 });
-                const total = list.reduce((t, u) => t + Number(u.sold_price || 0), 0);
-                return html + '</tbody><tfoot class="table-light fw-bold"><tr><td colspan="7">Total</td><td class="text-end text-nowrap">' + money(total) + '</td><td></td></tr></tfoot></table></div></div>';
+                const totalSalesPrice = list.reduce((t, u) => t + Number(u.sales_price || 0), 0);
+                const totalProfit = list.reduce((t, u) => t + ((u.not_profitable || Number(u.total_profit) < 0) ? 0 : Number(u.total_profit || 0)), 0);
+                return html + '</tbody><tfoot class="table-light fw-bold"><tr><td colspan="7">Total</td><td class="text-end text-nowrap">' + money(totalSalesPrice) + '</td><td class="text-end text-nowrap">' + money(totalProfit) + '</td><td></td></tr></tfoot></table></div></div>';
             };
             const salesSection = section(sales, {
                 title: 'Sales', tone: 'primary', dateLabel: 'Sale Date', otherKeys: releaseKeys,
@@ -1200,6 +1265,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 title: 'Releases', tone: 'success', dateLabel: 'Release Date', otherKeys: saleKeys,
                 hint: 'Release is based on the date the car was released.',
                 matchLabel: 'Sold in range?', matchYes: 'Also sold', matchNo: 'Sold outside range',
+                showSaleDate: true,
             });
 
             const diff = sales.length - releases.length;

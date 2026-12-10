@@ -901,8 +901,6 @@
                                                 @if($vehicle->archived_at)
                                                     <small class="text-muted d-block">{{ $vehicle->archived_at->format('M d, Y') }}</small>
                                                 @endif
-                                            @elseif($vehicle->status === 'Forfeited' || $vehicle->forfeitDetails->count() > 0)
-                                                <span class="badge badge-red">Forfeited</span>
                                             @elseif($vehicle->status === 'Available')
                                                 <span class="badge badge-green">{{ $vehicle->status }}</span>
                                             @elseif($vehicle->status === 'Under Maintenance')
@@ -911,8 +909,13 @@
                                                 <span class="badge badge-red">{{ $vehicle->status }}</span>
                                             @elseif($vehicle->status === 'Released')
                                                 <span class="badge badge-green">{{ $vehicle->status }}</span>
+                                            @elseif($vehicle->status === 'Forfeited')
+                                                <span class="badge badge-red">{{ $vehicle->status }}</span>
                                             @else
                                                 <span class="badge badge-neutral">{{ $vehicle->status }}</span>
+                                            @endif
+                                            @if($hasForfeitHistory && $vehicle->status !== 'Forfeited')
+                                                <span class="badge badge-red ms-1" style="font-size: 0.7rem;" title="Has forfeit history">Forfeited</span>
                                             @endif
                                         </td>
                                         <td>

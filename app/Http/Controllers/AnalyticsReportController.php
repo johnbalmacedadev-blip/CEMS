@@ -401,7 +401,7 @@ class AnalyticsReportController extends Controller
             ->filter(fn (Vehicle $v) => $this->vehicleMatchesSalesLocation($v, $locationFilter))
             ->values();
 
-        $saleVehicles = Vehicle::with(['statusDetail', 'make', 'vehicleModel', 'branchLocation'])
+        $saleVehicles = Vehicle::with(['statusDetail', 'expense', 'make', 'vehicleModel', 'branchLocation'])
             ->whereIn('status', ['Reserved', 'Released'])
             ->whereHas('statusDetail', fn ($q) => $q->whereNotNull('sale_date'))
             ->get()
@@ -1497,6 +1497,31 @@ class AnalyticsReportController extends Controller
         $plate = trim((string) ($v->plate_number ?? ''));
         $location = trim((string) ($v->branchLocation?->name ?? ''));
         $parsed = $eventDate ? Carbon::parse($eventDate) : null;
+        $saleDate = $v->statusDetail?->sale_date;
+        $detailSales = (float) ($v->statusDetail?->sales_price ?? 0);
+        $excelSales = $this->numericOrNull($v->getAttribute('excel_period_sales_price'));
+        $salesPrice = ($excelSales !== null && $excelSales > 0)
+            ? $excelSales
+            : ($detailSales > 0 ? $detailSales : (float) ($v->sold_price ?? 0));
+        $excelProfit = $this->numericOrNull($v->getAttribute('excel_period_total_profit'));
+        if ($excelProfit !== null) {
+            $totalProfit = $excelProfit;
+        } else {
+            $excelRevenue = $this->numericOrNull($v->getAttribute('excel_period_total_revenue'));
+            $excelCosts = $this->numericOrNull($v->getAttribute('excel_period_total_costs'));
+            if ($excelRevenue !== null && $excelCosts !== null) {
+                $totalProfit = $excelRevenue - $excelCosts;
+            } elseif (($storedProfit = $this->numericOrNull($v->getAttribute('total_profit'))) !== null) {
+                $totalProfit = $storedProfit;
+            } else {
+                $finance = (float) ($v->statusDetail?->finance_revenue_1 ?? 0) + (float) ($v->statusDetail?->finance_revenue_2 ?? 0);
+                $costs = (float) ($v->purchase_price ?? 0)
+                    + (float) ($v->expense?->total_repair_cost ?? 0)
+                    + (float) ($v->statusDetail?->agent_cost ?? 0)
+                    + (float) ($v->statusDetail?->transfer_cost ?? 0);
+                $totalProfit = $salesPrice + $finance - $costs;
+            }
+        }
 
         return [
             'id' => (int) $v->id,
@@ -1508,7 +1533,11 @@ class AnalyticsReportController extends Controller
             'event_type' => $eventType,
             'event_date' => $parsed ? $parsed->format('Y-m-d') : '',
             'event_date_label' => $parsed ? $parsed->format('M d, Y') : '—',
+            'sale_date_label' => $saleDate ? Carbon::parse($saleDate)->format('M d, Y') : '',
             'sold_price' => (float) ($v->sold_price ?? 0),
+            'sales_price' => $salesPrice,
+            'total_profit' => $totalProfit,
+            'not_profitable' => (bool) $v->getAttribute('not_profitable') || $totalProfit < 0,
             'url' => route('vehicles.show', $v),
         ];
     }
@@ -3353,6 +3382,7 @@ class AnalyticsReportController extends Controller
                 'payment' => ! empty($r['is_financing']) ? 'Financing' : (! empty($r['is_cash']) ? 'Cash' : '—'),
                 'sales' => (float) ($r['sold_price'] ?? 0),
                 'source' => trim((string) ($r['source'] ?? '')) ?: '—',
+                'not_profitable' => ! empty($r['not_profitable']) || (float) ($r['net'] ?? 0) < 0,
                 'url' => $vehicleId > 0 ? route('vehicles.show', $vehicleId) : null,
             ];
         };
@@ -3424,6 +3454,7 @@ class AnalyticsReportController extends Controller
             'summary' => [
                 [
                     'label' => 'Released Units (range)', 'value' => $unitCount, 'is_currency' => false,
+                    'loss_count' => (int) $rows->filter(fn ($r) => ! empty($r['not_profitable']) || (float) ($r['net'] ?? 0) < 0)->count(),
                     'detail' => ['type' => 'units', 'title' => 'Released Units — '.number_format($unitCount).' cars', 'units' => $allUnits],
                 ],
                 [
@@ -3502,6 +3533,7 @@ class AnalyticsReportController extends Controller
                             'name' => $r['name'],
                             'role' => $r['role'],
                             'sales' => $r['sold_price'],
+                            'not_profitable' => ! empty($r['not_profitable']) || (float) ($r['net'] ?? 0) < 0,
                             'profile_url' => null,
                             'person_ref' => 'team:'.(($r['name_key'] ?? '') !== '' ? $r['name_key'] : 'unassigned'),
                         ];
@@ -3549,6 +3581,7 @@ class AnalyticsReportController extends Controller
             'financed' => (float) ($r['amount_financed'] ?? 0),
             'gross' => (float) ($r['gross'] ?? 0),
             'net' => (float) ($r['net'] ?? 0),
+            'not_profitable' => ! empty($r['not_profitable']) || (float) ($r['net'] ?? 0) < 0,
             'url' => $url($r),
         ])->all();
         $sold = $saleRows->map(fn ($r) => [
@@ -3997,9 +4030,16 @@ class AnalyticsReportController extends Controller
         $transferCost = (float) ($detail?->transfer_cost ?? 0);
         $financeRevenue1 = (float) ($detail?->finance_revenue_1 ?? 0);
         $financeRevenue2 = (float) ($detail?->finance_revenue_2 ?? 0);
-        $gross = $soldPrice + $financeRevenue1 + $financeRevenue2;
-        $unitCost = $purchasePrice + $repairCost + $agentCost + $transferCost;
-        $net = $gross - $unitCost;
+        $excelRevenue = $v->getAttribute('excel_period_total_revenue');
+        $excelCosts = $v->getAttribute('excel_period_total_costs');
+        $excelProfit = $v->getAttribute('excel_period_total_profit');
+        $gross = is_numeric($excelRevenue)
+            ? (float) $excelRevenue
+            : ($soldPrice + $financeRevenue1 + $financeRevenue2);
+        $unitCost = is_numeric($excelCosts)
+            ? (float) $excelCosts
+            : ($purchasePrice + $repairCost + $agentCost + $transferCost);
+        $net = is_numeric($excelProfit) ? (float) $excelProfit : ($gross - $unitCost);
         $discount = ($isCash && $postedPrice > 0) ? max($postedPrice - $soldPrice, 0) : 0.0;
         $amountFinanced = 0.0;
         if ($isFinancing) {
@@ -4019,6 +4059,7 @@ class AnalyticsReportController extends Controller
             'amount_financed' => $amountFinanced,
             'gross' => $gross,
             'net' => $net,
+            'not_profitable' => $net < 0,
         ];
     }
 
@@ -4168,7 +4209,11 @@ class AnalyticsReportController extends Controller
             $releases = $this->rowsForMetricPerson($releaseRows, $person);
             $count = $releases->count();
             $grossTotal = (float) $releases->sum('gross');
-            $netTotal = (float) $releases->sum('net');
+            $netTotal = (float) $releases->sum(function ($r) {
+                $net = (float) ($r['net'] ?? 0);
+
+                return (! empty($r['not_profitable']) || $net < 0) ? 0.0 : $net;
+            });
 
             return [
                 'name' => $person['name'],
@@ -4507,6 +4552,9 @@ class AnalyticsReportController extends Controller
                 'unit_cost' => $unitCost,
                 'unit_net' => $grossRevenue - $unitCost,
                 'excel_profit' => ($excelProfit !== null && $excelProfit !== '') ? (float) $excelProfit : null,
+                'not_profitable' => ($excelProfit !== null && $excelProfit !== '' && (float) $excelProfit < 0)
+                    || ($grossRevenue - $unitCost) < 0
+                    || (bool) $v->getAttribute('not_profitable'),
                 'days_to_sell' => $daysToSell,
                 'release_date_raw' => $event ? Carbon::parse($event)->toDateString() : null,
             ];
@@ -4550,7 +4598,8 @@ class AnalyticsReportController extends Controller
         $sourceNote = $excelAligned
             ? 'Unit list follows Unit Report Excel release history for the selected dates (includes Excel-matched units even if DB status is no longer Released, e.g. Forfeited). Location totals match Unit Report sheet counts.'
             : 'Unit list is Released vehicles whose release/sale date falls in the selected period.';
-        $money = fn (float $amount): string => '₱'.number_format($amount, 2);
+        // Excel TOTAL COSTS / TOTAL REVENUE / TOTAL PROFIT and the month total use #,##0.
+        $money = fn (float $amount): string => '₱'.number_format($amount, 0);
         $moneyLines = function (string $label, float $amount) use ($money): array {
             return ['label' => $label, 'value' => $money($amount)];
         };
@@ -4843,7 +4892,8 @@ class AnalyticsReportController extends Controller
                     $row['unit_gross'] = (float) ($fin['total_revenue'] ?? 0);
                     $row['costs'] = (float) ($fin['total_costs'] ?? 0);
                     $row['gross'] = (float) $row['unit_gross'];
-                    $row['net'] = (float) $row['unit_gross'] + (float) $row['miscellaneous'] - (float) $row['costs'];
+                    $row['excluded_loss'] = (float) ($fin['excluded_loss'] ?? 0);
+                    $row['net'] = (float) $row['unit_gross'] + (float) $row['miscellaneous'] - (float) $row['costs'] + (float) $row['excluded_loss'];
                     break;
                 }
 
@@ -4852,7 +4902,7 @@ class AnalyticsReportController extends Controller
             $vehicleGrossSales = (float) $locationFinance->sum('unit_gross');
             $totalCosts = (float) $locationFinance->sum('costs');
             $grossSales = $vehicleGrossSales + $miscellaneousTotal;
-            $totalNet = $grossSales - $totalCosts;
+            $totalNet = $grossSales - $totalCosts + (float) $locationFinance->sum(fn ($row) => (float) ($row['excluded_loss'] ?? 0));
         }
 
         $pnlLocationTable = [
@@ -4958,13 +5008,15 @@ class AnalyticsReportController extends Controller
                     'value' => $unitCount,
                     'is_currency' => false,
                     'location_breakdown' => $locationBreakdown,
+                    'loss_count' => (int) $rows->where('not_profitable', true)->count(),
                     'detail' => [
                         'title' => 'Units Released',
                         'formula' => 'Count of released units in the selected date range',
-                        'description' => $sourceNote.' Each unique plate in the filtered result counts as 1 unit.',
+                        'description' => $sourceNote.' Each unique plate in the filtered result counts as 1 unit. Rows highlighted in red are released units with a loss. Their Total Profit is shown as 0 so the loss is left out of the total. Hover that 0 to see the actual loss.',
                         'lines' => array_merge(
                             [
                                 ['label' => 'Total units', 'value' => number_format($unitCount)],
+                                ['label' => 'Not profitable', 'value' => number_format((int) $rows->where('not_profitable', true)->count())],
                             ],
                             collect($locationBreakdown)->map(fn ($loc) => [
                                 'label' => (string) ($loc['label'] ?? 'Location'),
@@ -6015,15 +6067,18 @@ class AnalyticsReportController extends Controller
             return collect();
         }
 
-        $vehiclesByPlate = Vehicle::with(['statusDetail', 'expense', 'branchLocation', 'forfeitDetails', 'make', 'vehicleModel'])
-            ->get()
-            ->groupBy(fn (Vehicle $v) => ExcelUnitReconcile::normalizePlate($v->plate_number));
+        $vehiclesByPlate = collect(ExcelUnitReconcile::vehiclesGroupedByNormalizedPlate())
+            ->map(fn (array $group) => collect($group));
 
         $ordered = collect();
         $usedVehicleIds = [];
         foreach ($platesMeta as $plateKey => $meta) {
             $plate = ExcelUnitReconcile::metaPlate($plateKey, $meta);
-            $candidates = $vehiclesByPlate->get($plate, collect())
+            $allForPlate = $vehiclesByPlate->get($plate, collect());
+            if ($allForPlate->isNotEmpty() && $allForPlate->every(fn (Vehicle $candidate) => $candidate->status === 'Archived')) {
+                continue;
+            }
+            $candidates = $allForPlate
                 ->reject(fn (Vehicle $candidate) => $candidate->status === 'Archived')
                 ->values()
                 ->all();
@@ -6043,6 +6098,7 @@ class AnalyticsReportController extends Controller
                 $vehicle->setAttribute('excel_period_total_costs', $meta['total_costs'] ?? null);
                 $vehicle->setAttribute('excel_period_total_profit', $meta['total_profit'] ?? null);
                 $vehicle->setAttribute('excel_period_sales_price', $meta['sales_price'] ?? null);
+                $vehicle->setAttribute('not_profitable', ! empty($meta['not_profitable']));
                 $vehicle->setAttribute('excel_period_sales_person', $meta['sales_person_reserved'] ?? $meta['sales_person_release'] ?? null);
                 $vehicle->setAttribute('excel_period_branch_financials', $meta['branch_financials'] ?? []);
                 $vehicle->setAttribute('excel_aligned', true);
@@ -6051,6 +6107,11 @@ class AnalyticsReportController extends Controller
                 }
             }
             $ordered->push($vehicle);
+        }
+
+        $existing = $ordered->filter(fn (Vehicle $v) => $v->exists)->values();
+        if ($existing->isNotEmpty()) {
+            (new \Illuminate\Database\Eloquent\Collection($existing->all()))->load('expense');
         }
 
         return $ordered->values();

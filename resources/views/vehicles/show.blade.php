@@ -188,10 +188,9 @@
     <div class="row" style="margin-left: 0; margin-right: 0;">
         <!-- Main content -->
         <main class="col-12 ms-sm-auto px-md-4" id="mainContent">
-            <!-- Status Banner with Image (show FORFEITED in red when vehicle has forfeit details) -->
-            @php $showAsForfeited = $vehicle->status == 'Forfeited' || $vehicle->forfeitDetails->count() > 0; @endphp
+            @php $hasForfeitHistory = $vehicle->forfeitDetails->count() > 0; @endphp
             <div class="alert alert-{{ 
-                $showAsForfeited ? 'danger' : 
+                $vehicle->status == 'Forfeited' ? 'danger' : 
                 ($vehicle->status == 'Available' ? 'success' : 
                 ($vehicle->status == 'Under Maintenance' ? 'warning' : 
                 ($vehicle->status == 'Reserved' ? 'info' : 'primary'))) 
@@ -214,8 +213,11 @@
                 </div>
                 <!-- Status Text -->
                 <div class="d-flex align-items-center flex-grow-1">
-                    <i class="fas fa-{{ $showAsForfeited ? 'times-circle' : ($vehicle->status == 'Available' ? 'check-circle' : ($vehicle->status == 'Under Maintenance' ? 'tools' : ($vehicle->status == 'Reserved' ? 'clock' : 'check-double'))) }} me-2"></i>
-                    <strong>Current Status: @if($showAsForfeited)<span class="text-danger fw-bold">Forfeited</span>@else{{ $vehicle->status }}@endif</strong>
+                    <i class="fas fa-{{ $vehicle->status == 'Forfeited' ? 'times-circle' : ($vehicle->status == 'Available' ? 'check-circle' : ($vehicle->status == 'Under Maintenance' ? 'tools' : ($vehicle->status == 'Reserved' ? 'clock' : 'check-double'))) }} me-2"></i>
+                    <strong>Current Status: {{ $vehicle->status }}</strong>
+                    @if($hasForfeitHistory)
+                        <span class="badge bg-danger ms-2" style="font-size: 0.7rem;" title="This unit has a forfeit on record">Forfeited</span>
+                    @endif
                     @if($vehicle->statusDetail)
                         <span class="ms-3">
                             @if($vehicle->statusDetail->showroom)
@@ -369,6 +371,9 @@
                                                             <span class="badge bg-info" style="font-size: 0.85rem;">{{ $vehicle->status }}</span>
                                                         @elseif($vehicle->status == 'Released')
                                                             <span class="badge bg-primary" style="font-size: 0.85rem;">{{ $vehicle->status }}</span>
+                                                            @if($vehicle->forfeitDetails->count() > 0)
+                                                                <span class="badge bg-danger ms-1" style="font-size: 0.7rem;" title="This unit has a forfeit on record">Forfeited</span>
+                                                            @endif
                                                         @elseif($vehicle->status == 'Forfeited')
                                                             <span class="badge bg-danger" style="font-size: 0.85rem;">{{ $vehicle->status }}</span>
                                                         @else
@@ -849,6 +854,9 @@
                                                 <span class="badge bg-info">{{ $vehicle->statusDetail->sale_status }}</span>
                                             @elseif($vehicle->statusDetail->sale_status == 'Released')
                                                 <span class="badge bg-primary">{{ $vehicle->statusDetail->sale_status }}</span>
+                                                @if($vehicle->forfeitDetails->count() > 0)
+                                                    <span class="badge bg-danger ms-1" style="font-size: 0.7rem;" title="This unit has a forfeit on record">Forfeited</span>
+                                                @endif
                                             @elseif($vehicle->statusDetail->sale_status == 'Forfeited')
                                                 <span class="badge bg-danger">{{ $vehicle->statusDetail->sale_status }}</span>
                                             @else
@@ -1143,6 +1151,21 @@
                                         </button>
                                         @endcanPage
                                     </div>
+                                    @php
+                                        $releaseDateNotes = collect(preg_split('/\r\n|\r|\n/', (string) $vehicle->notes))
+                                            ->map(fn ($line) => trim($line))
+                                            ->filter(fn ($line) => str_starts_with($line, 'Release date'))
+                                            ->reverse()
+                                            ->values();
+                                    @endphp
+                                    @if($releaseDateNotes->isNotEmpty())
+                                        <div class="border rounded p-3 mb-3" id="releaseDateNotes">
+                                            <div class="fw-bold mb-2">Release date notes</div>
+                                            @foreach($releaseDateNotes as $releaseNote)
+                                                <div class="{{ $loop->last ? '' : 'mb-2 pb-2 border-bottom' }}">{{ $releaseNote }}</div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                     <div class="row">
                                         <div class="col-md-6 mb-3">
                                             <label class="form-label fw-bold">Sales Person Released (S.E)</label>
@@ -4449,14 +4472,46 @@ function editReleaseDate() {
                     throw new Error(data.message || 'Could not save the release date.');
                 }
                 return data;
-            }).catch((error) => Swal.showValidationMessage(error.message));
+            }).catch((error) => {
+                Swal.showValidationMessage(error.message || 'Could not save the release date.');
+                return false;
+            });
         }
     }).then((result) => {
-        if (result.isConfirmed) {
-            location.reload();
+        if (!result.isConfirmed || !result.value || !result.value.success) {
+            return;
         }
+        const savedNote = result.value.note_line || result.value.note || '';
+        Swal.fire({
+            icon: 'success',
+            title: 'Successfully saved',
+            text: savedNote || result.value.message || 'Release date saved.',
+            confirmButtonColor: '#28a745'
+        }).then(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('release_saved', '1');
+            url.hash = 'releasedDetailsCollapse';
+            window.location.href = url.toString();
+        });
     });
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('release_saved') !== '1' && window.location.hash !== '#releasedDetailsCollapse') {
+        return;
+    }
+    const panel = document.getElementById('releasedDetailsCollapse');
+    const button = document.querySelector('#releasedDetailsHeading .accordion-button');
+    if (panel) {
+        panel.classList.add('show');
+    }
+    if (button) {
+        button.classList.remove('collapsed');
+        button.setAttribute('aria-expanded', 'true');
+    }
+    (document.getElementById('releaseDateNotes') || panel)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 function saveReleaseVehicle() {
     const form = document.getElementById('releaseVehicleForm');

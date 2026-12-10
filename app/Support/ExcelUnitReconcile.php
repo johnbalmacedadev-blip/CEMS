@@ -50,10 +50,20 @@ class ExcelUnitReconcile
         '2026-07' => ['Flagship' => 87, 'Annex' => 11],
         // Flagship includes TOTAL RELEASED PROFIT Aug plates; Annex includes August-section blank-date bleed.
         '2026-08' => ['Flagship' => 87, 'Annex' => 13],
+        // PRIVATE PURCHASE PRICES December Updated.xlsx released-section counts.
+        '2026-11' => ['Flagship' => 80, 'Annex' => 8],
+        '2026-12' => ['Flagship' => 21, 'Annex' => 5],
     ];
 
     /** @var array<string, array<int, \App\Models\Vehicle>>|null */
     protected static $vehiclesByPlateCache = null;
+
+    /** @var array<string, array<string, mixed>|null> */
+    protected static array $releaseContextCache = [];
+
+    protected static bool $snapshotLoaded = false;
+
+    protected static ?array $snapshotCache = null;
 
     /**
      * When Released + release-date filters are set, align Unit Report to Excel release history
@@ -63,7 +73,15 @@ class ExcelUnitReconcile
      */
     public static function releasedDateFilterContext(Request $request): ?array
     {
-        self::$vehiclesByPlateCache = null;
+        $cacheKey = implode('|', [
+            (string) $request->get('status', 'Available'),
+            trim((string) $request->get('release_date_from', '')),
+            trim((string) $request->get('release_date_to', '')),
+            (string) $request->get('branch_location_id', ''),
+        ]);
+        if (array_key_exists($cacheKey, self::$releaseContextCache)) {
+            return self::$releaseContextCache[$cacheKey];
+        }
 
         $status = $request->get('status', 'Available');
         if ($status !== 'Released') {
@@ -214,6 +232,21 @@ class ExcelUnitReconcile
             $excludeRereleasesFromList = $expectedCount === null
                 ? true
                 : count($byPlate) > $expectedCount;
+
+            // Loss rows parked under TOTAL RELEASED PROFIT still belong to the month of
+            // their release date. They stay in the count and are marked not profitable.
+            if ($filterYear !== null) {
+                self::includeLossReleases(
+                    $byPlate,
+                    $locationCounts,
+                    $designation['rows'] ?? [],
+                    $releaseFrom,
+                    $releaseTo,
+                    $filterYear,
+                    $filterMonth,
+                    (string) $designationBranch
+                );
+            }
 
             foreach ($byPlate as $plateKey => $row) {
                 $plate = self::normalizePlate($row['plate'] ?? '');
@@ -608,6 +641,21 @@ class ExcelUnitReconcile
             return null;
         }
 
+        foreach (array_keys($platesMeta) as $plateKey) {
+            $plate = self::metaPlate($plateKey, $platesMeta[$plateKey]);
+            if (! self::plateIsArchivedOnly($plate)) {
+                continue;
+            }
+            $branch = (string) ($platesMeta[$plateKey]['branch'] ?? '');
+            unset($platesMeta[$plateKey]);
+            foreach ($locationCounts as $i => $loc) {
+                if (strcasecmp((string) ($loc['name'] ?? ''), $branch) === 0) {
+                    $locationCounts[$i]['count'] = max(0, (int) ($loc['count'] ?? 0) - 1);
+                    break;
+                }
+            }
+        }
+
         $vehicleIds = [];
         $excelOnlyPlates = [];
         foreach ($platesMeta as $plateKey => $row) {
@@ -673,7 +721,7 @@ class ExcelUnitReconcile
             $issuesByPlate[$p][] = $issue;
         }
 
-        return [
+        return self::$releaseContextCache[$cacheKey] = [
             'mode' => 'excel_release_history',
             'plates' => array_keys($platesMeta),
             'plates_meta' => $platesMeta,
@@ -801,16 +849,32 @@ class ExcelUnitReconcile
                 continue;
             }
 
+            $finance1 = (float) ($detail->finance_revenue_1 ?? 0);
+            $finance2 = (float) ($detail->finance_revenue_2 ?? 0);
             $sales = (float) ($vehicle->sold_price ?: ($detail->sales_price ?? 0));
-            $revenue = $sales + (float) ($detail->finance_revenue_1 ?? 0) + (float) ($detail->finance_revenue_2 ?? 0);
-            $expense = $vehicle->expense;
-            $capital = (float) ($expense?->total_capital_repair_capital_posted ?? 0);
-            if ($capital <= 0) {
-                $capital = (float) ($vehicle->purchase_price ?? 0)
-                    + (float) ($expense?->total_repair_cost ?? 0)
-                    + (float) ($expense?->post_reservation_repairs_cost ?? 0);
+            // Columns B/C on the purchase-prices sheet: Total Revenue = sales price + finance,
+            // Total Costs = purchase + capital/repair + agent + transfer, Total Profit = C - B.
+            // A blank sold price must not wipe a stored Excel revenue and turn the row into a loss.
+            $storedRevenue = $vehicle->total_revenue !== null ? (float) $vehicle->total_revenue : null;
+            $storedCosts = $vehicle->total_costs !== null ? (float) $vehicle->total_costs : null;
+            $revenue = ($storedRevenue !== null && $storedRevenue > 0)
+                ? $storedRevenue
+                : ($sales + $finance1 + $finance2);
+            if ($sales <= 0 && $revenue > 0) {
+                $sales = max(0, $revenue - $finance1 - $finance2);
             }
-            $costs = $capital + (float) ($detail->agent_cost ?? 0) + (float) ($detail->transfer_cost ?? 0);
+            if ($storedCosts !== null && $storedCosts != 0.0) {
+                $costs = $storedCosts;
+            } else {
+                $expense = $vehicle->expense;
+                $capital = (float) ($expense?->total_capital_repair_capital_posted ?? 0);
+                if ($capital <= 0) {
+                    $capital = (float) ($vehicle->purchase_price ?? 0)
+                        + (float) ($expense?->total_repair_cost ?? 0)
+                        + (float) ($expense?->post_reservation_repairs_cost ?? 0);
+                }
+                $costs = $capital + (float) ($detail->agent_cost ?? 0) + (float) ($detail->transfer_cost ?? 0);
+            }
 
             $financials = [
                 'total_revenue' => $revenue,
@@ -935,6 +999,11 @@ class ExcelUnitReconcile
      */
     public static function loadSnapshot(): ?array
     {
+        if (self::$snapshotLoaded) {
+            return self::$snapshotCache;
+        }
+        self::$snapshotLoaded = true;
+
         // Prefer the working snapshot under storage/app (refreshed by units:reconcile-excel).
         // Fall back to the tracked copy in resources/data so production git pulls still align
         // Car Sales / Unit Report to Excel without a manual upload.
@@ -947,11 +1016,11 @@ class ExcelUnitReconcile
             }
             $data = json_decode(File::get($path), true);
             if (is_array($data)) {
-                return $data;
+                return self::$snapshotCache = $data;
             }
         }
 
-        return null;
+        return self::$snapshotCache = null;
     }
 
     /**
@@ -1360,7 +1429,7 @@ class ExcelUnitReconcile
         }
 
         $map = [];
-        foreach (Vehicle::with(['statusDetail', 'branchLocation', 'make', 'vehicleModel', 'primaryImage', 'forfeitDetails'])->get() as $vehicle) {
+        foreach (Vehicle::with(['statusDetail', 'branchLocation', 'make', 'vehicleModel'])->get() as $vehicle) {
             $plate = self::normalizePlate($vehicle->plate_number);
             if ($plate !== '') {
                 $map[$plate][] = $vehicle;
@@ -1368,6 +1437,16 @@ class ExcelUnitReconcile
         }
 
         return self::$vehiclesByPlateCache = $map;
+    }
+
+    /**
+     * Vehicles already loaded for Excel matching, grouped by normalized plate.
+     *
+     * @return array<string, array<int, Vehicle>>
+     */
+    public static function vehiclesGroupedByNormalizedPlate(): array
+    {
+        return self::vehiclesByPlate();
     }
 
     /**
@@ -1503,6 +1582,127 @@ class ExcelUnitReconcile
      * @param  array<string, array<string, mixed>>  $byPlate
      * @param  array<string, mixed>  $row
      */
+    /**
+     * Negative-profit releases dated in the filter month, but listed outside that month heading.
+     *
+     * @param  array<string, array<string, mixed>>  $byPlate
+     * @param  array<int, array<string, mixed>>  $locationCounts
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    protected static function includeLossReleases(
+        array &$byPlate,
+        array &$locationCounts,
+        array $rows,
+        string $releaseFrom,
+        string $releaseTo,
+        int $year,
+        int $month,
+        string $branch
+    ): void {
+        foreach ($byPlate as $key => $row) {
+            if (self::isNegativeProfit($row)) {
+                $byPlate[$key]['not_profitable'] = true;
+            }
+        }
+        foreach ($rows as $row) {
+            if (! self::lossOutsideMonthSection($row, $releaseFrom, $releaseTo, $year, $month)) {
+                continue;
+            }
+            $row['not_profitable'] = true;
+            $before = count($byPlate);
+            self::addExcelRowToByPlate($byPlate, $row);
+            if (count($byPlate) <= $before) {
+                continue;
+            }
+            foreach ($locationCounts as $i => $loc) {
+                if (strcasecmp((string) ($loc['name'] ?? ''), $branch) === 0) {
+                    $locationCounts[$i]['count'] = (int) ($loc['count'] ?? 0) + 1;
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    /**
+     * True when every saved vehicle for this plate is Archived.
+     * A plate with no vehicle, or with any non-archived vehicle, stays in the reports.
+     */
+    protected static function plateIsArchivedOnly(string $plate): bool
+    {
+        $plate = self::normalizePlate($plate);
+        if ($plate === '') {
+            return false;
+        }
+        $vehicles = self::vehiclesByPlate()[$plate] ?? [];
+        if ($vehicles === []) {
+            return false;
+        }
+        foreach ($vehicles as $vehicle) {
+            if (($vehicle->status ?? null) !== 'Archived') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    protected static function isNegativeProfit(array $row): bool
+    {
+        $profit = $row['total_profit'] ?? null;
+
+        return is_numeric($profit) && (float) $profit < 0;
+    }
+
+    /**
+     * Revenue and costs stay as recorded. A negative profit is reported separately so
+     * summary totals can treat that car's profit as zero.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{0: float, 1: float, 2: float}
+     */
+    protected static function profitCountedAsZeroWhenNegative(array $row): array
+    {
+        $revenue = (float) ($row['total_revenue'] ?? 0);
+        $costs = (float) ($row['total_costs'] ?? 0);
+        $profit = isset($row['total_profit']) && is_numeric($row['total_profit'])
+            ? (float) $row['total_profit']
+            : ($revenue - $costs);
+
+        return [$revenue, $costs, $profit < 0 ? abs($profit) : 0.0];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    protected static function lossOutsideMonthSection(array $row, string $releaseFrom, string $releaseTo, int $year, int $month): bool
+    {
+        if (! self::isNegativeProfit($row)) {
+            return false;
+        }
+        $date = $row['release_date'] ?? null;
+        if (! is_string($date) || $date === '') {
+            return false;
+        }
+        if ($releaseFrom !== '' && $date < $releaseFrom) {
+            return false;
+        }
+        if ($releaseTo !== '' && $date > $releaseTo) {
+            return false;
+        }
+        $section = strtoupper(trim((string) ($row['section'] ?? '')));
+        if ($section !== '' && self::sectionMatchesMonth($section, $year, $month)) {
+            return false;
+        }
+        if ($section !== '' && self::sectionBelongsToOtherMonth($section, $year, $month)) {
+            return false;
+        }
+
+        return true;
+    }
+
     protected static function addExcelRowToByPlate(array &$byPlate, array $row): void
     {
         $plate = self::normalizePlate($row['plate'] ?? '');
@@ -1755,7 +1955,11 @@ class ExcelUnitReconcile
             $units = 0;
             $revenue = 0.0;
             $costs = 0.0;
+            $excludedLoss = 0.0;
             foreach ($designation['rows'] ?? [] as $row) {
+                if (self::plateIsArchivedOnly(self::normalizePlate($row['plate'] ?? ''))) {
+                    continue;
+                }
                 $section = strtoupper((string) ($row['section'] ?? ''));
                 if (! self::sectionMatchesMonth($section, $year, $month)) {
                     continue;
@@ -1769,13 +1973,37 @@ class ExcelUnitReconcile
                 }
                 $seen[$seenKey] = true;
                 $units++;
-                $revenue += (float) ($row['total_revenue'] ?? 0);
-                $costs += (float) ($row['total_costs'] ?? 0);
+                [$rowRevenue, $rowCosts, $rowLoss] = self::profitCountedAsZeroWhenNegative($row);
+                $revenue += $rowRevenue;
+                $costs += $rowCosts;
+                $excludedLoss += $rowLoss;
+            }
+            foreach ($designation['rows'] ?? [] as $row) {
+                if (self::plateIsArchivedOnly(self::normalizePlate($row['plate'] ?? ''))) {
+                    continue;
+                }
+                if (! self::lossOutsideMonthSection($row, $releaseFrom, $releaseTo, $year, $month)) {
+                    continue;
+                }
+                $excelRow = (int) ($row['excel_row'] ?? 0);
+                $seenKey = $excelRow > 0
+                    ? 'R'.$excelRow
+                    : (self::normalizePlate($row['plate'] ?? '') ?: 'NOPLATE_R0');
+                if (isset($seen[$seenKey])) {
+                    continue;
+                }
+                $seen[$seenKey] = true;
+                $units++;
+                [$rowRevenue, $rowCosts, $rowLoss] = self::profitCountedAsZeroWhenNegative($row);
+                $revenue += $rowRevenue;
+                $costs += $rowCosts;
+                $excludedLoss += $rowLoss;
             }
             $out[$branch] = [
                 'units' => $units,
                 'total_revenue' => $revenue,
                 'total_costs' => $costs,
+                'excluded_loss' => $excludedLoss,
             ];
         }
 
@@ -1785,8 +2013,10 @@ class ExcelUnitReconcile
                 continue;
             }
             $out[$branch]['units']++;
-            $out[$branch]['total_revenue'] += (float) $row['total_revenue'];
-            $out[$branch]['total_costs'] += (float) $row['total_costs'];
+            [$rowRevenue, $rowCosts, $rowLoss] = self::profitCountedAsZeroWhenNegative($row);
+            $out[$branch]['total_revenue'] += $rowRevenue;
+            $out[$branch]['total_costs'] += $rowCosts;
+            $out[$branch]['excluded_loss'] = (float) ($out[$branch]['excluded_loss'] ?? 0) + $rowLoss;
         }
 
         return $out === [] ? null : $out;
@@ -1883,6 +2113,7 @@ class ExcelUnitReconcile
         $vehicle->setAttribute('excel_period_total_costs', $meta['total_costs'] ?? null);
         $vehicle->setAttribute('excel_period_total_profit', $meta['total_profit'] ?? null);
         $vehicle->setAttribute('excel_period_sales_price', $meta['sales_price'] ?? null);
+        $vehicle->setAttribute('not_profitable', ! empty($meta['not_profitable']));
         $vehicle->setAttribute('excel_period_sales_person', $meta['sales_person_reserved'] ?? $meta['sales_person_release'] ?? null);
         $vehicle->setAttribute('excel_period_branch_financials', $meta['branch_financials'] ?? []);
         $vehicle->setAttribute('excel_aligned', true);

@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GoogleSheetAccount;
+use App\Models\LiveSheetSync;
+use App\Models\ReleaseSyncSource;
 use App\Support\DataImport\DataImportManager;
+use App\Support\LiveReleaseSheetSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -12,6 +16,11 @@ class SettingsDataImportController extends Controller
     {
         return view('settings.import-data', [
             'catalog' => DataImportManager::supportedCatalog(),
+            'googleAccount' => GoogleSheetAccount::query()->where('user_id', auth()->id())->first(),
+            'releaseSources' => ReleaseSyncSource::query()->latest('id')->get(),
+            'releaseSyncs' => LiveSheetSync::query()->with(['user', 'reverter'])->latest('id')->limit(15)->get(),
+            'latestOpenSyncId' => LiveSheetSync::query()->whereNull('reverted_at')->max('id'),
+            'defaultSheetUrl' => old('spreadsheet', 'https://docs.google.com/spreadsheets/d/'.LiveReleaseSheetSync::DEFAULT_SPREADSHEET_ID.'/edit'),
         ]);
     }
 

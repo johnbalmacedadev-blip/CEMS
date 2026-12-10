@@ -125,7 +125,7 @@
                         </span>
                     </div>
                     <h5 class="card-title mb-3">Import Data</h5>
-                    <p class="text-muted mb-4">Upload Excel trackers, choose tabs, review affected tables and pages, then import to sync the system.</p>
+                    <p class="text-muted mb-4">Import Excel tabs, or save a Google account, uploaded file, or public sheet link and sync released units.</p>
                     <a href="{{ route('settings.import-data') }}" class="btn btn-settings-teal">
                         <i class="fas fa-upload me-2"></i>Open Import Data
                     </a>

@@ -6,6 +6,7 @@ use App\Http\Controllers\CompareController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LiveSheetSyncController;
 use App\Http\Controllers\GasExpenseController;
 
 /*
@@ -142,6 +143,7 @@ Route::middleware(['auth', 'admin', 'log.activity'])->group(function () {
     Route::delete('/settings/users/{user}', [UserManagementController::class, 'destroy'])->name('settings.users.destroy');
     Route::get('/settings/users/{user}/permissions', [UserManagementController::class, 'permissions'])->name('settings.users.permissions');
     Route::put('/settings/users/{user}/permissions', [UserManagementController::class, 'updatePermissions'])->name('settings.users.permissions.update');
+
 });
 
 // Old dashboard URL → Home (auth only; no separate dashboard page)
@@ -180,6 +182,14 @@ Route::middleware(['auth', 'page.permission', 'log.activity'])->group(function (
     Route::get('/analytics-report/customers', [App\Http\Controllers\AnalyticsReportController::class, 'customers'])->name('analytics-report.customers');
     Route::get('/settings', function() { return view('settings.index'); })->name('settings');
     Route::get('/settings/import-data', [App\Http\Controllers\SettingsDataImportController::class, 'index'])->name('settings.import-data');
+    Route::post('/settings/import-data/release-sources', [LiveSheetSyncController::class, 'storeSource'])->name('settings.import-data.release-sources.store');
+    Route::delete('/settings/import-data/release-sources/{source}', [LiveSheetSyncController::class, 'destroySource'])->name('settings.import-data.release-sources.destroy');
+    Route::post('/settings/import-data/release-sync', [LiveSheetSyncController::class, 'sync'])->name('settings.import-data.release-sync');
+    Route::post('/settings/import-data/release-sync/{sync}/revert', [LiveSheetSyncController::class, 'revert'])->name('settings.import-data.release-sync.revert');
+    Route::get('/live-sheet', [LiveSheetSyncController::class, 'index'])->name('live-sheet.index');
+    Route::get('/live-sheet/google', [LiveSheetSyncController::class, 'googleRedirect'])->name('live-sheet.google');
+    Route::get('/live-sheet/google/callback', [LiveSheetSyncController::class, 'googleCallback'])->name('live-sheet.google.callback');
+    Route::post('/live-sheet/google/disconnect', [LiveSheetSyncController::class, 'googleDisconnect'])->name('live-sheet.google.disconnect');
     Route::post('/settings/import-data/upload', [App\Http\Controllers\SettingsDataImportController::class, 'upload'])->name('settings.import-data.upload');
     Route::post('/settings/import-data/analyze', [App\Http\Controllers\SettingsDataImportController::class, 'analyze'])->name('settings.import-data.analyze');
     Route::post('/settings/import-data/confirm', [App\Http\Controllers\SettingsDataImportController::class, 'confirm'])->name('settings.import-data.confirm');

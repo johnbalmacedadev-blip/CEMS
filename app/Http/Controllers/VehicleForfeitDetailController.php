@@ -27,11 +27,6 @@ class VehicleForfeitDetailController extends Controller
             'forfeit_date' => $request->forfeit_date,
         ]);
 
-        // Mark vehicle as Forfeited when forfeit details are added
-        if ($vehicle->status !== 'Forfeited') {
-            $vehicle->update(['status' => 'Forfeited']);
-        }
-
         Cache::flush();
 
         return response()->json([

@@ -60,6 +60,11 @@ class User extends Authenticatable
         return $this->hasMany(ActivityLog::class);
     }
 
+    public function googleSheetAccount()
+    {
+        return $this->hasOne(GoogleSheetAccount::class);
+    }
+
     /**
      * Get page-level permissions for this user (non-admin only; admin has full access)
      */

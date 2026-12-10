@@ -132,7 +132,7 @@
         text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
         transition: color 0.3s ease, text-shadow 0.3s ease;
     }
-    
+
     [data-home-theme="light"] .welcome-section p,
     body[data-home-theme="light"] .welcome-section p {
         color: #ffffff;

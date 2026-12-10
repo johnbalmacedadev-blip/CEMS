@@ -139,6 +139,9 @@
                                 @else
                                     {{ number_format((float) $card['value'], 0) }}
                                 @endif
+                                @if((int) ($card['loss_count'] ?? 0) > 0)
+                                    <span class="d-block small fw-semibold text-danger mt-1">Not profitable: {{ number_format((int) $card['loss_count']) }}</span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -156,9 +159,9 @@
                                         </thead>
                                         <tbody>
                                             @foreach($detail['units'] as $u)
-                                                <tr class="sales-exec-detail-row">
+                                                <tr class="sales-exec-detail-row {{ !empty($u['not_profitable']) ? 'sales-unit-loss' : '' }}">
                                                     <td class="text-end text-muted">{{ $loop->iteration }}</td>
-                                                    <td class="text-nowrap">@if(!empty($u['url']))<a href="{{ $u['url'] }}" target="_blank" rel="noopener">{{ $u['plate'] }}</a>@else{{ $u['plate'] }}@endif</td>
+                                                    <td class="text-nowrap">@if(!empty($u['url']))<a href="{{ $u['url'] }}" target="_blank" rel="noopener">{{ $u['plate'] }}</a>@else{{ $u['plate'] }}@endif @if(!empty($u['not_profitable']))<span class="badge bg-danger ms-1">Not profitable</span>@endif</td>
                                                     <td>{{ $u['unit'] }}</td>
                                                     <td class="text-nowrap">{{ $u['release_date'] }}</td>
                                                     <td><a href="#" class="sales-exec-person-link text-decoration-none" data-person="{{ $u['person_ref'] ?? '' }}">{{ $u['credited_to'] }}</a></td>
@@ -435,9 +438,9 @@
                                 </thead>
                                 <tbody>
                                     @forelse($tables['recent_deals'] as $deal)
-                                        <tr>
+                                        <tr class="{{ !empty($deal['not_profitable']) ? 'sales-unit-loss' : '' }}">
                                             <td>{{ $deal['date'] }}</td>
-                                            <td>{{ $deal['plate'] }}</td>
+                                            <td>{{ $deal['plate'] }}@if(!empty($deal['not_profitable'])) <span class="badge bg-danger">Not profitable</span>@endif</td>
                                             <td>{{ $deal['unit'] }}</td>
                                             <td class="fw-semibold">
                                                 <a href="#" class="sales-exec-person-link text-decoration-none" data-person="{{ $deal['person_ref'] ?? '' }}">{{ $deal['name'] }}</a>
@@ -602,6 +605,12 @@
 
 @section('styles')
 <style>
+.sales-unit-loss,
+.sales-unit-loss > td,
+.table-striped > tbody > tr.sales-unit-loss > td {
+    background-color: #f8d7da !important;
+    color: #842029;
+}
 .exec-chart-wrap {
     position: relative;
     height: 280px;
@@ -648,12 +657,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const personModalEl = document.getElementById('salesExecPersonModal');
     const pesc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const pmoney = v => '₱' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const plate = r => r.url ? '<a href="' + pesc(r.url) + '" target="_blank" rel="noopener">' + pesc(r.plate) + '</a>' : pesc(r.plate);
+    const isLossRow = r => !!(r.not_profitable || Number(r.net) < 0);
+    const netCell = r => isLossRow(r)
+        ? '<td class="text-end text-nowrap" title="Actual loss: ' + pmoney(r.net) + '">₱0.00</td>'
+        : '<td class="text-end text-nowrap">' + pmoney(r.net) + '</td>';
+    const sumNet = list => list.reduce((t, r) => t + (isLossRow(r) ? 0 : Number(r.net || 0)), 0);
+    const plate = r => (r.url ? '<a href="' + pesc(r.url) + '" target="_blank" rel="noopener">' + pesc(r.plate) + '</a>' : pesc(r.plate)) + (r.not_profitable || Number(r.net) < 0 ? ' <span class="badge bg-danger">Not profitable</span>' : '');
     function personTable(title, hint, tone, head, rows, cells, footCells) {
         let html = '<div class="mb-4"><div class="d-flex align-items-baseline gap-2 mb-1"><h6 class="mb-0 text-' + tone + '">' + title + ' (' + rows.length + ')</h6><span class="small text-muted">' + hint + '</span></div>';
         if (!rows.length) return html + '<p class="text-muted small mb-0">None in this range.</p></div>';
         html += '<div class="sales-exec-detail-list border-' + tone + '"><table class="table table-sm table-striped table-hover align-middle mb-0"><thead class="table-light"><tr><th class="text-end">#</th>' + head + '</tr></thead><tbody>';
-        rows.forEach((r, i) => { html += '<tr><td class="text-end text-muted">' + (i + 1) + '</td>' + cells(r) + '</tr>'; });
+        rows.forEach((r, i) => { html += '<tr' + (r.not_profitable || Number(r.net) < 0 ? ' class="sales-unit-loss"' : '') + '><td class="text-end text-muted">' + (i + 1) + '</td>' + cells(r) + '</tr>'; });
         return html + '</tbody><tfoot class="table-light fw-bold"><tr>' + footCells + '</tr></tfoot></table></div></div>';
     }
     function showPerson(ref, fallbackName, context) {
@@ -684,8 +698,8 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (context === 'gross') {
             html = personTable('Released cars', 'Gross = sold price + finance revenue. Net = gross − costs.', 'success',
                 '<th>Plate</th><th>Unit</th><th class="text-nowrap">Release Date</th><th class="text-end text-nowrap">Sold Price</th><th class="text-end">Gross</th><th class="text-end">Net</th>',
-                allReleased, r => base(r) + m(r.sold) + m(r.gross) + '<td class="text-end text-nowrap' + (r.net < 0 ? ' text-danger' : '') + '">' + pmoney(r.net) + '</td>',
-                '<td colspan="4">Total</td>' + m(sum(allReleased, 'sold')) + m(sum(allReleased, 'gross')) + m(sum(allReleased, 'net')));
+                allReleased, r => base(r) + m(r.sold) + m(r.gross) + netCell(r),
+                '<td colspan="4">Total</td>' + m(sum(allReleased, 'sold')) + m(sum(allReleased, 'gross')) + m(sumNet(allReleased)));
         }
         if (context === 'cash' || context === 'financing' || context === 'gross') {
             document.getElementById('salesExecPersonContent').innerHTML = html;
@@ -695,8 +709,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const released = allReleased;
         html = personTable('Released cars', 'Release is based on the date the car was released.', 'success',
             '<th>Plate</th><th>Unit</th><th class="text-nowrap">Release Date</th><th>Payment</th><th class="text-end text-nowrap">Sold Price</th><th class="text-end">Gross</th><th class="text-end">Net</th>',
-            released, r => '<td class="text-nowrap">' + plate(r) + '</td><td>' + pesc(r.unit) + '</td><td class="text-nowrap">' + pesc(r.date) + '</td><td>' + pesc(r.payment) + '</td><td class="text-end text-nowrap">' + pmoney(r.sold) + '</td><td class="text-end text-nowrap">' + pmoney(r.gross) + '</td><td class="text-end text-nowrap' + (r.net < 0 ? ' text-danger' : '') + '">' + pmoney(r.net) + '</td>',
-            '<td colspan="5">Total</td><td class="text-end text-nowrap">' + pmoney(sum(released, 'sold')) + '</td><td class="text-end text-nowrap">' + pmoney(sum(released, 'gross')) + '</td><td class="text-end text-nowrap">' + pmoney(sum(released, 'net')) + '</td>');
+            released, r => '<td class="text-nowrap">' + plate(r) + '</td><td>' + pesc(r.unit) + '</td><td class="text-nowrap">' + pesc(r.date) + '</td><td>' + pesc(r.payment) + '</td><td class="text-end text-nowrap">' + pmoney(r.sold) + '</td><td class="text-end text-nowrap">' + pmoney(r.gross) + '</td>' + netCell(r),
+            '<td colspan="5">Total</td><td class="text-end text-nowrap">' + pmoney(sum(released, 'sold')) + '</td><td class="text-end text-nowrap">' + pmoney(sum(released, 'gross')) + '</td><td class="text-end text-nowrap">' + pmoney(sumNet(released)) + '</td>');
         html += personTable('Sold / Reserved cars', 'Sale is based on the date the car was initially reserved/sold.', 'primary',
             '<th>Plate</th><th>Unit</th><th class="text-nowrap">Sale Date</th><th>Status</th><th>Payment</th><th class="text-end">Reservation</th><th class="text-end text-nowrap">Sold Price</th>',
             sold, r => '<td class="text-nowrap">' + plate(r) + '</td><td>' + pesc(r.unit) + '</td><td class="text-nowrap">' + pesc(r.date) + '</td><td><span class="badge bg-light text-dark border">' + pesc(r.status) + '</span></td><td>' + pesc(r.payment) + '</td><td class="text-end text-nowrap">' + pmoney(r.reservation) + '</td><td class="text-end text-nowrap">' + pmoney(r.sold) + '</td>',
