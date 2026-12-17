@@ -36,6 +36,9 @@
             <p class="text-muted small mb-3">
                 Apply a ready-made access level based on the current page list
                 ({{ count(config('pages.list', [])) }} features). You can still tweak individual checkboxes afterward.
+                @if(!$user->isAdmin())
+                    To reuse this user's setup for others, click <strong>Save as Template</strong> below the table.
+                @endif
             </p>
             <div class="row g-3">
                 @foreach($templates as $key => $tpl)
@@ -45,7 +48,16 @@
                                 <span class="badge bg-{{ $tpl['badge'] ?? 'secondary' }} me-2">
                                     <i class="fas {{ $tpl['icon'] ?? 'fa-user' }}"></i>
                                 </span>
-                                <strong>{{ $tpl['label'] }}</strong>
+                                <strong class="text-break">{{ $tpl['label'] }}</strong>
+                                @if(!empty($tpl['is_custom']))
+                                    <form action="{{ route('settings.users.templates.destroy', $tpl['id']) }}" method="POST" class="ms-auto" onsubmit="return confirm('Delete this template? Users who already have these permissions keep them.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Delete template" aria-label="Delete template {{ $tpl['label'] }}">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                             <p class="text-muted small flex-grow-1">{{ $tpl['description'] }}</p>
                             @if(($tpl['sets_role'] ?? null) === 'admin')
@@ -284,12 +296,61 @@
                 </div>
                 @if(!$user->isAdmin())
                     <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Save Permissions</button>
+                    <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#saveTemplateModal"><i class="fas fa-bookmark me-1"></i>Save as Template</button>
                 @endif
                 <a href="{{ route('settings.users.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>
 </div>
+
+@if(!$user->isAdmin())
+    @php
+        $customTemplates = array_filter($templates, fn ($t) => !empty($t['is_custom']));
+    @endphp
+    <div class="modal fade" id="saveTemplateModal" tabindex="-1" aria-labelledby="saveTemplateModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form action="{{ route('settings.users.templates.store', $user) }}" method="POST" id="saveTemplateForm" class="modal-content" data-no-preloader>
+                @csrf
+                <input type="hidden" name="from_template_form" value="1">
+                <div id="templatePermissionInputs"></div>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="saveTemplateModalLabel"><i class="fas fa-bookmark me-2"></i>Save as Template</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">Saves the checkboxes as they are on screen now, so you can apply them to other users.</p>
+                    @if(!empty($customTemplates))
+                        <div class="mb-3">
+                            <label for="template_id" class="form-label">Save as</label>
+                            <select class="form-select" id="template_id" name="template_id">
+                                <option value="">New template</option>
+                                @foreach($customTemplates as $tpl)
+                                    <option value="{{ $tpl['id'] }}" data-name="{{ $tpl['label'] }}" data-description="{{ $tpl['saved_description'] }}" {{ (string) old('template_id') === (string) $tpl['id'] ? 'selected' : '' }}>Replace: {{ $tpl['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                    <div class="mb-3">
+                        <label for="template_name" class="form-label">Template name</label>
+                        <input type="text" class="form-control @error('template_name') is-invalid @enderror" id="template_name" name="template_name" value="{{ old('template_name') }}" maxlength="100" placeholder="e.g. Sales Executive" required>
+                        @error('template_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div>
+                        <label for="template_description" class="form-label">Description <span class="text-muted">(optional)</span></label>
+                        <input type="text" class="form-control @error('template_description') is-invalid @enderror" id="template_description" name="template_description" value="{{ old('template_description') }}" maxlength="255">
+                        @error('template_description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    @error('template_id')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-save me-1"></i>Save Template</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
 @endsection
 
 @section('styles')
@@ -485,6 +546,37 @@
             applyTemplateToForm(btn.dataset.template);
         });
     });
+
+    const templateForm = document.getElementById('saveTemplateForm');
+    if (templateForm) {
+        // Send the matrix exactly as it is on screen, including unsaved changes
+        templateForm.addEventListener('submit', function () {
+            const holder = document.getElementById('templatePermissionInputs');
+            holder.innerHTML = '';
+            document.querySelectorAll('#permissionsForm .perm-check-input:checked:not(:disabled)').forEach(function (cb) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = cb.name;
+                input.value = '1';
+                holder.appendChild(input);
+            });
+        });
+
+        const templateSelect = document.getElementById('template_id');
+        if (templateSelect) {
+            templateSelect.addEventListener('change', function () {
+                const option = templateSelect.selectedOptions[0];
+                document.getElementById('template_name').value = option.dataset.name || '';
+                document.getElementById('template_description').value = option.dataset.description || '';
+            });
+        }
+
+        @if($errors->hasAny(['template_id', 'template_name', 'template_description']))
+        window.addEventListener('load', function () {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('saveTemplateModal')).show();
+        });
+        @endif
+    }
 })();
 </script>
 @endsection

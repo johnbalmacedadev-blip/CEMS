@@ -143,6 +143,8 @@ Route::middleware(['auth', 'admin', 'log.activity'])->group(function () {
     Route::delete('/settings/users/{user}', [UserManagementController::class, 'destroy'])->name('settings.users.destroy');
     Route::get('/settings/users/{user}/permissions', [UserManagementController::class, 'permissions'])->name('settings.users.permissions');
     Route::put('/settings/users/{user}/permissions', [UserManagementController::class, 'updatePermissions'])->name('settings.users.permissions.update');
+    Route::post('/settings/users/{user}/permission-templates', [UserManagementController::class, 'storeTemplate'])->name('settings.users.templates.store');
+    Route::delete('/settings/permission-templates/{template}', [UserManagementController::class, 'destroyTemplate'])->name('settings.users.templates.destroy');
 
 });
 

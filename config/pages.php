@@ -404,6 +404,8 @@ return [
         'settings.users.destroy' => ['page' => 'settings', 'action' => 'delete'],
         'settings.users.permissions' => ['page' => 'settings', 'action' => 'view'],
         'settings.users.permissions.update' => ['page' => 'settings', 'action' => 'update'],
+        'settings.users.templates.store' => ['page' => 'settings', 'action' => 'create'],
+        'settings.users.templates.destroy' => ['page' => 'settings', 'action' => 'delete'],
         'analytics-report.financial' => ['page' => 'analytics', 'action' => 'view'],
         'analytics-report.financial.export' => ['page' => 'analytics', 'action' => 'view'],
         'analytics-report.sales' => ['page' => 'analytics', 'action' => 'view'],
