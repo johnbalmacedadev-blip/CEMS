@@ -475,7 +475,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // Delete employee function
 function deleteEmployee(employeeId, employeeName) {
     document.getElementById('employeeName').textContent = employeeName;
-    document.getElementById('deleteForm').action = `/employees/${employeeId}`;
+    document.getElementById('deleteForm').action = appUrl(`/employees/${employeeId}`);
     
     const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
     deleteModal.show();
@@ -483,7 +483,7 @@ function deleteEmployee(employeeId, employeeName) {
 
 // Clear cache function
 function clearAllCache() {
-    fetch('/clear-cache', {
+    fetch(appUrl('/clear-cache'), {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

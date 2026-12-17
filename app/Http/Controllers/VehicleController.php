@@ -1439,7 +1439,7 @@ class VehicleController extends Controller
             'id' => $vehicle->id,
             'title' => trim(($attrs['year'] ?? '').' '.($attrs['make'] ?? '').' '.($attrs['model'] ?? '').' · '.($attrs['plate_number'] ?? 'No plate'))
                 .($sd?->release_date ? ' · Released '.$this->qvDate($sd->release_date) : ''),
-            'show_url' => route('vehicles.show', $vehicle, false),
+            'show_url' => route('vehicles.show', $vehicle),
             'fields' => $fields,
         ]);
         } catch (\Throwable $e) {
@@ -1910,8 +1910,8 @@ class VehicleController extends Controller
                 'vehicle_id' => $vehicle->id,
                 'vehicle' => [
                     'id' => $vehicle->id,
-                    'show_url' => route('vehicles.show', $vehicle, false),
-                    'quick_view_url' => route('vehicles.quick-view', $vehicle, false),
+                    'show_url' => route('vehicles.show', $vehicle),
+                    'quick_view_url' => route('vehicles.quick-view', $vehicle),
                     'full_name' => $vehicle->full_name,
                     'year' => $vehicle->year,
                     'make' => $vehicle->make,

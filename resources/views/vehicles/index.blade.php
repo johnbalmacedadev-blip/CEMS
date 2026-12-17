@@ -925,7 +925,7 @@
                                                         class="btn btn-sm btn-outline-primary vehicle-quick-view-btn"
                                                         title="View Details"
                                                         aria-label="View Details"
-                                                        data-url="/vehicles/{{ $vehicle->id }}/quick-view">
+                                                        data-url="{{ route('vehicles.quick-view', $vehicle) }}">
                                                     <i class="fas fa-eye"></i>
                                                 </button>
                                                 @canPage('vehicles', 'update')
@@ -1927,7 +1927,7 @@
             '<td><span class="badge badge-neutral">Archived</span>' + archivedDate + '</td>' +
             '<td><div class="btn-group" role="group">' +
                 '<button type="button" class="btn btn-sm btn-outline-primary vehicle-quick-view-btn" title="View Details" aria-label="View Details" ' +
-                'data-url="' + escapeHtml(vehicle.quick_view_url || ('/vehicles/' + vehicle.id + '/quick-view')) + '"><i class="fas fa-eye"></i></button></div></td>' +
+                'data-url="' + escapeHtml(vehicle.quick_view_url || (@json(url('/vehicles')) + '/' + vehicle.id + '/quick-view')) + '"><i class="fas fa-eye"></i></button></div></td>' +
         '</tr>';
     }
 

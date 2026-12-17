@@ -273,7 +273,7 @@ let paymentMethods = [];
 
 // Load payment methods
 function loadPaymentMethods() {
-    return fetch('/api/expenses/payment-methods', {
+    return fetch(appUrl('/api/expenses/payment-methods'), {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -343,7 +343,7 @@ function populatePaymentMethodDropdown(itemId) {
 
 // Load vehicle categories
 function loadVehicleCategories() {
-    fetch('/api/expenses/vehicle-categories', {
+    fetch(appUrl('/api/expenses/vehicle-categories'), {
         headers: {
             'Accept': 'application/json'
         }
@@ -487,7 +487,7 @@ function addNewCategory(itemId) {
     });
     
     // Add category via API
-    fetch('/api/expenses/vehicle-categories', {
+    fetch(appUrl('/api/expenses/vehicle-categories'), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -586,7 +586,7 @@ function initVehicleSearch(itemId) {
         }
         
         searchTimeout = setTimeout(() => {
-            fetch(`/api/expenses/vehicles/search?q=${encodeURIComponent(query)}`)
+            fetch(appUrl(`/api/expenses/vehicles/search?q=${encodeURIComponent(query)}`))
                 .then(response => response.json())
                 .then(vehicles => {
                     displayVehicleResults(this, vehicles);

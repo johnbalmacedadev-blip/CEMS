@@ -3498,7 +3498,7 @@
                 modal.hide();
                 
                 // Redirect to add details page
-                const url = `/vehicles/${currentVehicleId}/documents/${currentDocumentType}/add-details`;
+                const url = appUrl(`/vehicles/${currentVehicleId}/documents/${currentDocumentType}/add-details`);
                 window.location.href = url;
             });
         }
@@ -3543,7 +3543,7 @@
 
     // Mark document as completed
     function markDocumentCompleted(documentId, checkbox) {
-        fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -3583,7 +3583,7 @@
 
     // Mark new document as completed
     function markNewDocumentCompleted(vehicleId, documentType, checkbox) {
-        fetch(`/vehicles/${vehicleId}/documents/mark-completed`, {
+        fetch(appUrl(`/vehicles/${vehicleId}/documents/mark-completed`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -3636,7 +3636,7 @@
 
     // Mark document as incomplete
     function markDocumentIncomplete(documentId, checkbox) {
-        fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -5876,8 +5876,8 @@ function saveCustomField() {
     // Determine if we're creating or updating
     const isEditing = currentEditingFieldId !== null;
     const url = isEditing 
-        ? `/vehicles/{{ $vehicle->id }}/custom-fields/${currentEditingFieldId}`
-        : `/vehicles/{{ $vehicle->id }}/custom-fields`;
+        ? appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${currentEditingFieldId}`)
+        : appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields`);
     const method = isEditing ? 'PUT' : 'POST';
     
     // Send AJAX request
@@ -5926,7 +5926,7 @@ function editCustomField(fieldId) {
     
     // Get field data from the page (you might need to store this data in data attributes)
     // For now, we'll need to fetch it from the server
-    fetch(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`)
+    fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`))
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -5965,7 +5965,7 @@ function editCustomField(fieldId) {
 
 function deleteCustomField(fieldId) {
     if (confirm('Are you sure you want to delete this custom field?')) {
-        fetch(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`), {
             method: 'DELETE',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
@@ -6143,8 +6143,8 @@ function saveCustomSection() {
     // Determine if we're creating or updating
     const isEditing = currentEditingSectionId !== null;
     const url = isEditing 
-        ? `/vehicles/{{ $vehicle->id }}/custom-sections/${currentEditingSectionId}`
-        : `/vehicles/{{ $vehicle->id }}/custom-sections`;
+        ? appUrl(`/vehicles/{{ $vehicle->id }}/custom-sections/${currentEditingSectionId}`)
+        : appUrl(`/vehicles/{{ $vehicle->id }}/custom-sections`);
     const method = isEditing ? 'PUT' : 'POST';
     
     // Send AJAX request
@@ -6181,7 +6181,7 @@ function editCustomSection(sectionId) {
     currentEditingSectionId = sectionId;
     
     // Fetch the section data
-    fetch(`/vehicles/{{ $vehicle->id }}/custom-sections/${sectionId}/edit`)
+    fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-sections/${sectionId}/edit`))
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -6233,7 +6233,7 @@ function editCustomSection(sectionId) {
 
 function deleteCustomSection(sectionId) {
     if (confirm('Are you sure you want to delete this custom section?')) {
-        fetch(`/vehicles/{{ $vehicle->id }}/custom-sections/${sectionId}`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-sections/${sectionId}`), {
             method: 'DELETE',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
@@ -6834,7 +6834,7 @@ function deleteSoldPrice() {
                 modal.hide();
                 
                 // Redirect to add details page
-                const url = `/vehicles/${currentVehicleId}/documents/${currentDocumentType}/add-details`;
+                const url = appUrl(`/vehicles/${currentVehicleId}/documents/${currentDocumentType}/add-details`);
                 window.location.href = url;
             });
         }
@@ -6879,7 +6879,7 @@ function deleteSoldPrice() {
 
     // Mark document as completed
     function markDocumentCompleted(documentId, checkbox) {
-        fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -6919,7 +6919,7 @@ function deleteSoldPrice() {
 
     // Mark new document as completed
     function markNewDocumentCompleted(vehicleId, documentType, checkbox) {
-        fetch(`/vehicles/${vehicleId}/documents/mark-completed`, {
+        fetch(appUrl(`/vehicles/${vehicleId}/documents/mark-completed`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -6972,7 +6972,7 @@ function deleteSoldPrice() {
 
     // Mark document as incomplete
     function markDocumentIncomplete(documentId, checkbox) {
-        fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Car Empire Management System')</title>
+    <script>
+        // The live site runs in a subfolder (/cedbase), so never use '/path' directly in JS: use appUrl('/path').
+        window.appUrl = function (path) {
+            return {!! json_encode(rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/')) !!} + path;
+        };
+    </script>
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">

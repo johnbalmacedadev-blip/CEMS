@@ -262,7 +262,7 @@
 // Delete agent function
 function deleteAgent(agentId, agentName) {
     document.getElementById('agentName').textContent = agentName;
-    document.getElementById('deleteForm').action = `/sales-agents/${agentId}`;
+    document.getElementById('deleteForm').action = appUrl(`/sales-agents/${agentId}`);
     
     const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
     deleteModal.show();
@@ -270,7 +270,7 @@ function deleteAgent(agentId, agentName) {
 
 // Clear cache function
 function clearAllCache() {
-    fetch('/clear-cache', {
+    fetch(appUrl('/clear-cache'), {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

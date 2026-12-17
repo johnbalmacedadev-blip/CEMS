@@ -397,7 +397,7 @@ function openStockModal(row = null) {
     const method = document.getElementById('stock_method');
     document.getElementById('stockModalLabel').textContent = row ? 'Edit Stock' : 'Add Stock';
     if (row) {
-        form.action = `/chemical-inventory/stocks/${row.id}`;
+        form.action = appUrl(`/chemical-inventory/stocks/${row.id}`);
         method.value = 'PUT';
         document.getElementById('stock_location').value = row.location || 'Premium';
         document.getElementById('stock_item').value = row.item || '';
@@ -420,7 +420,7 @@ function openMovementModal(row = null) {
     const method = document.getElementById('movement_method');
     document.getElementById('movementModalLabel').textContent = row ? 'Edit Movement' : 'Add Movement';
     if (row) {
-        form.action = `/chemical-inventory/movements/${row.id}`;
+        form.action = appUrl(`/chemical-inventory/movements/${row.id}`);
         method.value = 'PUT';
         document.getElementById('movement_location').value = row.location || 'Premium';
         document.getElementById('movement_period_label').value = row.period_label || '';

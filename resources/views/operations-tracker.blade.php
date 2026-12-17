@@ -257,7 +257,7 @@ function openEditToolModal(toolId) {
     modal.show();
     
     // Fetch full tool data via AJAX for date
-    fetch(`/api/tools/${toolId}`)
+    fetch(appUrl(`/api/tools/${toolId}`))
         .then(response => response.json())
         .then(data => {
             if (data.success && data.tool) {
@@ -284,7 +284,7 @@ function saveTool() {
     };
     
     const toolId = document.getElementById('tool_id').value;
-    const url = toolId ? `/api/tools/${toolId}` : '/api/tools';
+    const url = toolId ? appUrl(`/api/tools/${toolId}`) : appUrl('/api/tools');
     const method = toolId ? 'PUT' : 'POST';
     
     Swal.fire({
@@ -378,7 +378,7 @@ function deleteTool(toolId) {
                 }
             });
             
-            fetch(`/api/tools/${toolId}`, {
+            fetch(appUrl(`/api/tools/${toolId}`), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

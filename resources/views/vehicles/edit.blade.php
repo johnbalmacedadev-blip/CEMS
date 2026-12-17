@@ -1108,8 +1108,8 @@ function saveCustomField() {
     // Determine if we're creating or updating
     const isEditing = currentEditingFieldId !== null;
     const url = isEditing 
-        ? `/vehicles/{{ $vehicle->id }}/custom-fields/${currentEditingFieldId}`
-        : `/vehicles/{{ $vehicle->id }}/custom-fields`;
+        ? appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${currentEditingFieldId}`)
+        : appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields`);
     const method = isEditing ? 'PUT' : 'POST';
     
     // Send AJAX request
@@ -1150,7 +1150,7 @@ function editCustomField(fieldId) {
     document.getElementById('saveFieldBtn').textContent = 'Update Field';
     
     // Get field data from the server
-    fetch(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`)
+    fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`))
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -1189,7 +1189,7 @@ function editCustomField(fieldId) {
 
 function deleteCustomField(fieldId) {
     if (confirm('Are you sure you want to delete this custom field?')) {
-        fetch(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`, {
+        fetch(appUrl(`/vehicles/{{ $vehicle->id }}/custom-fields/${fieldId}`), {
             method: 'DELETE',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')

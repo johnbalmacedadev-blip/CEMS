@@ -483,7 +483,7 @@ function previewReceipts(input, itemId) {
 // Load payment methods
 function loadPaymentMethods() {
     console.log('Loading payment methods...');
-    return fetch('/api/expenses/payment-methods', {
+    return fetch(appUrl('/api/expenses/payment-methods'), {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -517,7 +517,7 @@ function loadPaymentMethods() {
 // Load vehicle categories
 function loadVehicleCategories() {
     console.log('Loading vehicle categories...');
-    return fetch('/api/expenses/vehicle-categories', {
+    return fetch(appUrl('/api/expenses/vehicle-categories'), {
         headers: {
             'Accept': 'application/json'
         }
@@ -897,7 +897,7 @@ function addNewCategory(itemId) {
     });
     
     // Save to API
-    fetch('/api/expenses/vehicle-categories', {
+    fetch(appUrl('/api/expenses/vehicle-categories'), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

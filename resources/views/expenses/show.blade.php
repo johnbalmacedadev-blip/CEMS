@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Load payment methods
 function loadPaymentMethods() {
-    return fetch('/api/expenses/payment-methods', {
+    return fetch(appUrl('/api/expenses/payment-methods'), {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -244,7 +244,7 @@ function populatePaymentMethodDropdown(itemId) {
 
 // Load vehicle categories
 function loadVehicleCategories() {
-    fetch('/api/expenses/vehicle-categories', {
+    fetch(appUrl('/api/expenses/vehicle-categories'), {
         headers: {
             'Accept': 'application/json'
         }
@@ -364,7 +364,7 @@ function initVehicleSearch(itemId) {
 
 // Perform vehicle search
 function performVehicleSearch(query, itemId) {
-    fetch(`/api/expenses/vehicles/search?q=${encodeURIComponent(query)}`)
+    fetch(appUrl(`/api/expenses/vehicles/search?q=${encodeURIComponent(query)}`))
         .then(response => response.json())
         .then(vehicles => {
             displayVehicleResults(vehicles, itemId);
@@ -491,7 +491,7 @@ function deleteExpenseItem(transactionId, itemId) {
             });
             
             // Delete the item
-            fetch(`/expenses/${transactionId}/items/${itemId}`, {
+            fetch(appUrl(`/expenses/${transactionId}/items/${itemId}`), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -666,7 +666,7 @@ function uploadExpenseItemReceipts(input, itemId, transactionId) {
         formData.append('receipts[]', f);
     });
 
-    fetch('/expenses/' + transactionId + '/items/' + itemId + '/receipts', {
+    fetch(appUrl('/expenses/') + transactionId + '/items/' + itemId + '/receipts', {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -805,7 +805,7 @@ function deleteReceiptImage(itemId, receiptId) {
         confirmButtonText: 'Yes, delete it!'
     }).then((result) => {
         if (result.isConfirmed) {
-            fetch(`/expenses/{{ $expenseTransaction->id }}/items/${itemId}/receipts/${receiptId}`, {
+            fetch(appUrl(`/expenses/{{ $expenseTransaction->id }}/items/${itemId}/receipts/${receiptId}`), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -913,7 +913,7 @@ function updateAllExpenseItems() {
     Promise.all(items.map(item => {
         if (item.id) {
             // Update existing item
-            return fetch(`/expenses/{{ $expenseTransaction->id }}/items/${item.id}`, {
+            return fetch(appUrl(`/expenses/{{ $expenseTransaction->id }}/items/${item.id}`), {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
@@ -924,7 +924,7 @@ function updateAllExpenseItems() {
             }).then(response => response.json());
         } else {
             // Add new item
-            return fetch(`/expenses/{{ $expenseTransaction->id }}/items`, {
+            return fetch(appUrl(`/expenses/{{ $expenseTransaction->id }}/items`), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -937,7 +937,7 @@ function updateAllExpenseItems() {
     })).then(() => {
         // Delete items marked for deletion
         return Promise.all(itemsToDelete.map(itemId => {
-            return fetch(`/expenses/{{ $expenseTransaction->id }}/items/${itemId}`, {
+            return fetch(appUrl(`/expenses/{{ $expenseTransaction->id }}/items/${itemId}`), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

@@ -1288,8 +1288,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return div;
     }
 
-    // Switch mode buttons
-    const switchToViewBtn = document.getElementById('switch_to_view_mode');
+    // Switch mode buttons (switchToViewBtn is declared above)
     if (switchToViewBtn) {
         switchToViewBtn.addEventListener('click', function() {
             const fields = collectFormFields();
@@ -1318,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
-            fetch(`/document-templates/${templateId}`)
+            fetch(appUrl(`/document-templates/${templateId}`))
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -1392,7 +1391,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const documentType = '{{ $documentType }}';
             const fields = JSON.parse(document.getElementById('template_fields_data').value);
             
-            fetch('/document-templates', {
+            fetch(appUrl('/document-templates'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1551,7 +1550,7 @@ function markDocumentCompleted(documentId) {
     const btn = document.querySelector(`button[onclick*="markDocumentCompleted(${documentId})"]`) || 
                 document.querySelector(`button[onclick*="markDocumentIncomplete(${documentId})"]`);
     
-    fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`, {
+    fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-completed`), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1733,7 +1732,7 @@ function markDocumentIncomplete(documentId) {
     const btn = document.querySelector(`button[onclick*="markDocumentCompleted(${documentId})"]`) || 
                 document.querySelector(`button[onclick*="markDocumentIncomplete(${documentId})"]`);
     
-    fetch(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`, {
+    fetch(appUrl(`/vehicles/{{ $vehicle->id }}/documents/${documentId}/mark-incomplete`), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

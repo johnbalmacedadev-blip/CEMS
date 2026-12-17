@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Clear cache function
 function clearAllCache() {
-    fetch('/clear-cache', {
+    fetch(appUrl('/clear-cache'), {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

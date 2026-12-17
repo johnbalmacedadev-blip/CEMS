@@ -1634,7 +1634,7 @@ function openEditTransactionModal(transactionId) {
     });
     
     // Fetch transaction data from server
-    fetch(`/expenses/${transactionId}`, {
+    fetch(appUrl(`/expenses/${transactionId}`), {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -1726,7 +1726,7 @@ function saveTransactionChanges() {
                 }
             });
             
-            fetch(`/expenses/${transactionId}`, {
+            fetch(appUrl(`/expenses/${transactionId}`), {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1909,7 +1909,7 @@ function loadAllTools() {
     }
     
     // Fetch all tools (using search with empty query or get all)
-    const searchUrl = '/api/tools/search?q=';
+    const searchUrl = appUrl('/api/tools/search?q=');
     console.log('Loading tools from:', searchUrl);
     
     fetch(searchUrl, {
@@ -2157,7 +2157,7 @@ function initToolNameAutocomplete() {
         }
         
         console.log('Fetching tools for query:', query);
-        const searchUrl = `/api/tools/search?q=${encodeURIComponent(query)}`;
+        const searchUrl = appUrl(`/api/tools/search?q=${encodeURIComponent(query)}`);
         console.log('Search URL:', searchUrl);
         
         // Get CSRF token if available
@@ -2348,7 +2348,7 @@ function saveAddMore() {
                 }
             });
             
-            fetch('/api/tools', {
+            fetch(appUrl('/api/tools'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -2400,7 +2400,7 @@ function viewItemHistory(toolName) {
     modal.show();
     
     // Fetch tool history
-    fetch(`/api/tools/history?name=${encodeURIComponent(toolName)}`, {
+    fetch(appUrl(`/api/tools/history?name=${encodeURIComponent(toolName)}`), {
         method: 'GET',
         headers: {
             'Accept': 'application/json',
@@ -2459,7 +2459,7 @@ function openEditToolModal(toolId) {
     const modal = new bootstrap.Modal(document.getElementById('toolModal'));
     modal.show();
     
-    fetch(`/api/tools/${toolId}`)
+    fetch(appUrl(`/api/tools/${toolId}`))
         .then(response => response.json())
         .then(data => {
             if (data.success && data.tool) {
@@ -2489,7 +2489,7 @@ function saveTool() {
     };
     
     const toolId = document.getElementById('tool_id').value;
-    const url = toolId ? `/api/tools/${toolId}` : '/api/tools';
+    const url = toolId ? appUrl(`/api/tools/${toolId}`) : appUrl('/api/tools');
     const method = toolId ? 'PUT' : 'POST';
     
     Swal.fire({
@@ -2583,7 +2583,7 @@ function deleteTool(toolId) {
                 }
             });
             
-            fetch(`/api/tools/${toolId}`, {
+            fetch(appUrl(`/api/tools/${toolId}`), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -2645,7 +2645,7 @@ function openMechanicRecordModal(type, id = null) {
     modal.show();
 
     if (id) {
-        fetch(`/api/mechanic-expense-records/${id}`, {
+        fetch(appUrl(`/api/mechanic-expense-records/${id}`), {
             headers: { 'Accept': 'application/json' }
         })
         .then(r => r.json())
@@ -2681,7 +2681,7 @@ function saveMechanicRecord() {
         unit_label: document.getElementById('mechanic_unit_label').value.trim() || null,
     };
 
-    const url = id ? `/api/mechanic-expense-records/${id}` : '/api/mechanic-expense-records';
+    const url = id ? appUrl(`/api/mechanic-expense-records/${id}`) : appUrl('/api/mechanic-expense-records');
     const method = id ? 'PUT' : 'POST';
     const label = type === 'external' ? 'external expense' : 'part';
 
@@ -2769,7 +2769,7 @@ function deleteMechanicRecord(id, type) {
             willOpen: () => Swal.showLoading()
         });
 
-        fetch(`/api/mechanic-expense-records/${id}`, {
+        fetch(appUrl(`/api/mechanic-expense-records/${id}`), {
             method: 'DELETE',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),

@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // Delete agent function
 function deleteAgent(agentId, agentName) {
     document.getElementById('agentName').textContent = agentName;
-    document.getElementById('deleteForm').action = `/sales-agents/${agentId}`;
+    document.getElementById('deleteForm').action = appUrl(`/sales-agents/${agentId}`);
     
     const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
     deleteModal.show();
