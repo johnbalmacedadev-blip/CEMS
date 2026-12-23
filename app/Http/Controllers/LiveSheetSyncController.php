@@ -189,6 +189,13 @@ class LiveSheetSyncController extends Controller
     public function revert(Request $request, LiveSheetSync $sync, LiveReleaseSheetSync $service)
     {
         try {
+            if (str_starts_with((string) $sync->spreadsheet_id, 'feed:')) {
+                app(\App\Support\AvailableSheetSync::class)->revert($sync, $request->user());
+
+                return redirect()
+                    ->to(route('settings.import-data').'#available-sync')
+                    ->with('success', 'Reverted that sync of '.$sync->spreadsheet_name.'. Automatic sync for this tab was turned off so it does not apply the same changes again.');
+            }
             $service->revert($sync, $request->user());
         } catch (RuntimeException $e) {
             return redirect()

@@ -12,7 +12,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Google Sheet "AVAILABLE" tabs with auto sync on. Needs a cron entry running schedule:run every minute.
+        $schedule->command('sheets:sync-available')
+            ->everyMinute()
+            ->withoutOverlapping(10);
     }
 
     /**

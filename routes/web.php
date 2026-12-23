@@ -188,6 +188,13 @@ Route::middleware(['auth', 'page.permission', 'log.activity'])->group(function (
     Route::delete('/settings/import-data/release-sources/{source}', [LiveSheetSyncController::class, 'destroySource'])->name('settings.import-data.release-sources.destroy');
     Route::post('/settings/import-data/release-sync', [LiveSheetSyncController::class, 'sync'])->name('settings.import-data.release-sync');
     Route::post('/settings/import-data/release-sync/{sync}/revert', [LiveSheetSyncController::class, 'revert'])->name('settings.import-data.release-sync.revert');
+    Route::get('/settings/import-data/sheet-feeds/combined-status', [App\Http\Controllers\SheetFeedController::class, 'combinedStatus'])->name('settings.import-data.sheet-feeds.combined-status');
+    Route::post('/settings/import-data/sheet-feeds', [App\Http\Controllers\SheetFeedController::class, 'store'])->name('settings.import-data.sheet-feeds.store');
+    Route::put('/settings/import-data/sheet-feeds/{feed}', [App\Http\Controllers\SheetFeedController::class, 'update'])->name('settings.import-data.sheet-feeds.update');
+    Route::delete('/settings/import-data/sheet-feeds/{feed}', [App\Http\Controllers\SheetFeedController::class, 'destroy'])->name('settings.import-data.sheet-feeds.destroy');
+    Route::post('/settings/import-data/sheet-feeds/{feed}/preview', [App\Http\Controllers\SheetFeedController::class, 'preview'])->name('settings.import-data.sheet-feeds.preview');
+    Route::post('/settings/import-data/sheet-feeds/{feed}/sync', [App\Http\Controllers\SheetFeedController::class, 'sync'])->name('settings.import-data.sheet-feeds.sync');
+    Route::get('/settings/import-data/sheet-feeds/{feed}/status', [App\Http\Controllers\SheetFeedController::class, 'status'])->name('settings.import-data.sheet-feeds.status');
     Route::get('/live-sheet', [LiveSheetSyncController::class, 'index'])->name('live-sheet.index');
     Route::get('/live-sheet/google', [LiveSheetSyncController::class, 'googleRedirect'])->name('live-sheet.google');
     Route::get('/live-sheet/google/callback', [LiveSheetSyncController::class, 'googleCallback'])->name('live-sheet.google.callback');

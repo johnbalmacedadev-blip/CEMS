@@ -29,6 +29,8 @@
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
 
+    @include('settings.partials.available-sync')
+
     <div class="card shadow-sm mb-4" id="released-sync">
         <div class="card-header bg-white fw-semibold">Released units sync</div>
         <div class="card-body">

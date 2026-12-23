@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BranchLocation;
 use App\Models\GoogleSheetAccount;
 use App\Models\LiveSheetSync;
 use App\Models\ReleaseSyncSource;
+use App\Models\SheetFeed;
+use Illuminate\Support\Facades\Cache;
 use App\Support\DataImport\DataImportManager;
 use App\Support\LiveReleaseSheetSync;
 use Illuminate\Http\Request;
@@ -14,13 +17,30 @@ class SettingsDataImportController extends Controller
 {
     public function index()
     {
+        $feeds = SheetFeed::query()->with('branch')->oldest('id')->get();
+        $feedSyncs = LiveSheetSync::query()
+            ->where('spreadsheet_id', 'like', 'feed:%')
+            ->with(['user', 'reverter'])
+            ->latest('id')
+            ->limit(15)
+            ->get();
+        $preview = null;
+        if (is_string($key = session('sheet_feed_preview')) && is_array($report = Cache::get($key))) {
+            $preview = ['feed_id' => (int) substr($key, strrpos($key, ':') + 1), 'report' => $report];
+        }
+
         return view('settings.import-data', [
             'catalog' => DataImportManager::supportedCatalog(),
             'googleAccount' => GoogleSheetAccount::query()->where('user_id', auth()->id())->first(),
             'releaseSources' => ReleaseSyncSource::query()->latest('id')->get(),
-            'releaseSyncs' => LiveSheetSync::query()->with(['user', 'reverter'])->latest('id')->limit(15)->get(),
-            'latestOpenSyncId' => LiveSheetSync::query()->whereNull('reverted_at')->max('id'),
+            'releaseSyncs' => LiveSheetSync::query()->where('spreadsheet_id', 'not like', 'feed:%')->with(['user', 'reverter'])->latest('id')->limit(15)->get(),
+            'latestOpenSyncId' => LiveSheetSync::query()->where('spreadsheet_id', 'not like', 'feed:%')->whereNull('reverted_at')->max('id'),
             'defaultSheetUrl' => old('spreadsheet', 'https://docs.google.com/spreadsheets/d/'.LiveReleaseSheetSync::DEFAULT_SPREADSHEET_ID.'/edit'),
+            'sheetFeeds' => $feeds,
+            'feedSyncs' => $feedSyncs,
+            'feedPreview' => $preview,
+            'branches' => BranchLocation::query()->orderBy('name')->get(['id', 'name']),
+            'anyGoogleAccount' => GoogleSheetAccount::query()->with('user')->oldest('id')->first(),
         ]);
     }
 

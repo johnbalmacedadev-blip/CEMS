@@ -374,7 +374,7 @@ class LiveReleaseSheetSync
         return ['path' => $path, 'name' => trim($name, "\" \t")];
     }
 
-    private function accessToken(GoogleSheetAccount $account): string
+    public function accessToken(GoogleSheetAccount $account): string
     {
         $clientId = (string) config('services.google.client_id');
         $clientSecret = (string) config('services.google.client_secret');
