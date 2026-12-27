@@ -39,6 +39,9 @@ class AvailableSheetSync
 {
     private const BLANK_ROWS_END_LIST = 5;
 
+    /** Bump when the sync rules change so the next check re-applies the sheet once. */
+    private const RULES_VERSION = 2;
+
     private const COMBINED_TAB = 'ALL UNITS';
 
     /** Sheet header key => vehicle_expenses column. */
@@ -87,11 +90,14 @@ class AvailableSheetSync
         'sale_date', 'sales_price', 'sale_reservation_amount', 'sales_person_reserved', 'sales_person_release',
         'cash_financing', 'financing_company', 'sale_origin', 'agent_cost', 'finance_revenue_1', 'finance_revenue_2',
         'transfer_cost', 'release_date', 'days_from_reservation_to_release', 'customer_first_name', 'customer_last_name',
-        'customer_date_of_birth', 'customer_gender', 'customer_location', 'customer_purpose',
+        'customer_date_of_birth', 'customer_gender', 'customer_location', 'customer_purpose', 'report_month',
     ];
 
     /** @var array<string, Make>|null */
     private ?array $makes = null;
+
+    /** Where the last download read from, for looking up OLD FILE rows of missing units. */
+    private ?array $lastDownload = null;
 
     /** Edit times read just before a download, saved once the download succeeds. */
     private ?array $pendingVersions = null;
@@ -144,7 +150,7 @@ class AvailableSheetSync
             throw $e instanceof RuntimeException ? $e : new RuntimeException($e->getMessage(), 0, $e);
         }
 
-        $hash = hash('sha256', json_encode([$grid, $feed->kind, $feed->branch_location_id, $feed->add_new_units]));
+        $hash = hash('sha256', json_encode([$grid, $feed->kind, $feed->branch_location_id, $feed->add_new_units, self::RULES_VERSION]));
         if (! $dryRun && ! $force && $feed->content_hash === $hash) {
             $feed->last_error = null;
             $feed->save();
@@ -153,6 +159,10 @@ class AvailableSheetSync
         }
 
         $parsed = $this->parse($grid, $feed->isCombined());
+        if ($feed->isCombined() && $this->lastDownload !== null) {
+            $this->addOldFileRows($parsed);
+        }
+        $this->lastDownload = null;
         // Automatic runs apply only rows that changed since the last sync; Sync now re-checks every row.
         $previous = $force ? [] : (array) ($feed->row_hashes ?? []);
         $report = $this->apply($feed, $parsed, $user, $dryRun, $previous);
@@ -283,13 +293,21 @@ class AvailableSheetSync
                     throw new RuntimeException('No Google account connected.');
                 }
                 $response = Http::withToken($this->google->accessToken($account))->timeout(30)
-                    ->get('https://sheets.googleapis.com/v4/spreadsheets/'.rawurlencode($feed->spreadsheet_id).'/values/'.rawurlencode("'SYNC STATUS'!A1:G40"));
+                    ->get('https://sheets.googleapis.com/v4/spreadsheets/'.rawurlencode($feed->spreadsheet_id).'/values:batchGet?ranges='
+                        .rawurlencode("'SYNC STATUS'!A1:G40").'&ranges='.rawurlencode("'TOTALS CHECK'!A1:G60"));
                 if (! $response->successful()) {
                     throw new RuntimeException('Could not read the SYNC STATUS tab (HTTP '.$response->status().').');
                 }
+                $ranges = (array) $response->json('valueRanges', []);
 
-                return (array) $response->json('values', []);
+                return ['sync' => (array) ($ranges[0]['values'] ?? []), 'totals' => (array) ($ranges[1]['values'] ?? [])];
             });
+            if (! isset($grid['sync'])) {
+                Cache::forget('sheet-feed-counts:'.$feed->id);
+                $grid = ['sync' => $grid, 'totals' => []];
+            }
+            $totalsGrid = $grid['totals'];
+            $grid = $grid['sync'];
         } catch (Throwable $e) {
             return ['error' => $e->getMessage(), 'rows' => []];
         }
@@ -321,6 +339,7 @@ class AvailableSheetSync
                 try {
                     $month = Carbon::parse('1 '.trim((string) $row[1]))->startOfMonth();
                     $start = $start === null || $month->lt($start) ? $month : $start;
+                    $endMonth = ! isset($endMonth) || $month->gt($endMonth) ? $month : $endMonth;
                 } catch (Throwable) {
                 }
             }
@@ -338,6 +357,7 @@ class AvailableSheetSync
             foreach (DB::table('vehicles')->join('branch_locations', 'branch_locations.id', '=', 'vehicles.branch_location_id')
                 ->join('vehicle_status_details as d', 'd.plate_number', '=', 'vehicles.plate_number')
                 ->where('vehicles.status', 'Released')->where('d.release_date', '>=', $start->toDateString())
+                ->where('d.release_date', '<=', ($endMonth ?? $start)->copy()->endOfMonth()->toDateString())
                 ->selectRaw('UPPER(branch_locations.name) as branch, COUNT(DISTINCT vehicles.id) as total')
                 ->groupBy('branch')->get() as $r) {
                 $released[$r->branch] = (int) $r->total;
@@ -365,7 +385,7 @@ class AvailableSheetSync
                 } elseif ($group === 'RELEASED' && $start) {
                     $dbCount = $released[$branch] ?? 0;
                     $compare = $r['live'];
-                    $note = 'Database: released since '.$start->format('M j, Y').'.';
+                    $note = 'Database: released '.$start->format('M j, Y').' to '.($endMonth ?? $start)->copy()->endOfMonth()->format('M j, Y').'.';
                 } elseif ($group === 'FASTBREAK/OTHER') {
                     $note = 'Counted in Available in the database.';
                 }
@@ -380,7 +400,105 @@ class AvailableSheetSync
             ];
         }
 
-        return ['error' => null, 'rows' => $rows];
+        return [
+            'error' => null,
+            'rows' => $rows,
+            'covered' => $start ? $start->format('F Y').' to '.($endMonth ?? $start)->format('F Y') : null,
+            'months' => $this->monthChecks($totalsGrid),
+            'unmatched' => $this->unmatchedUnits($feed),
+        ];
+    }
+
+    /**
+     * Released units and profit per branch and month: the sheet's TOTALS CHECK (ALL UNITS column)
+     * next to the database, counted by the same month block (report_month) and by release date.
+     *
+     * @param  array<int, array<int, mixed>>  $totalsGrid
+     * @return array<int, array<string, mixed>>
+     */
+    private function monthChecks(array $totalsGrid): array
+    {
+        $num = fn ($v) => $v === null || trim((string) $v) === '' ? null : (float) str_replace(',', '', (string) $v);
+        $sheet = [];
+        foreach ($totalsGrid as $row) {
+            $what = trim((string) ($row[0] ?? ''));
+            if (! in_array($what, ['Released units', 'Released profit'], true)) {
+                continue;
+            }
+            $month = $this->reportMonth($row[2] ?? '');
+            if (! $month) {
+                continue;
+            }
+            $key = strtoupper(trim((string) ($row[1] ?? ''))).'|'.$month;
+            $sheet[$key][$what === 'Released units' ? 'units' : 'profit'] = $num($row[5] ?? null);
+        }
+        if ($sheet === []) {
+            return [];
+        }
+
+        $base = fn () => DB::table('vehicles')
+            ->join('branch_locations', 'branch_locations.id', '=', 'vehicles.branch_location_id')
+            ->join('vehicle_status_details as d', 'd.plate_number', '=', 'vehicles.plate_number')
+            ->where('vehicles.status', 'Released');
+        $byBlock = [];
+        foreach ($base()->whereNotNull('d.report_month')
+            ->selectRaw('UPPER(branch_locations.name) as branch, d.report_month as m, COUNT(DISTINCT vehicles.id) as units, SUM(vehicles.total_profit) as profit')
+            ->groupBy('branch', 'm')->get() as $r) {
+            $byBlock[$r->branch.'|'.substr((string) $r->m, 0, 10)] = $r;
+        }
+        $byDate = [];
+        foreach ($base()->whereNotNull('d.release_date')
+            ->selectRaw("UPPER(branch_locations.name) as branch, DATE_FORMAT(d.release_date, '%Y-%m-01') as m, COUNT(DISTINCT vehicles.id) as units")
+            ->groupBy('branch', 'm')->get() as $r) {
+            $byDate[$r->branch.'|'.$r->m] = (int) $r->units;
+        }
+
+        $out = [];
+        foreach ($sheet as $key => $v) {
+            [$branch, $month] = explode('|', $key);
+            $db = $byBlock[$key] ?? null;
+            $dbUnits = $db ? (int) $db->units : 0;
+            $dbProfit = $db ? round((float) $db->profit) : 0.0;
+            $out[] = [
+                'branch' => $branch,
+                'month' => Carbon::parse($month)->format('F Y'),
+                'sheet_units' => $v['units'] ?? null,
+                'db_units' => $dbUnits,
+                'sheet_profit' => $v['profit'] ?? null,
+                'db_profit' => $dbProfit,
+                'by_release_date' => $byDate[$key] ?? 0,
+                'match' => ($v['units'] ?? null) === null ? null
+                    : ((int) $v['units'] === $dbUnits && ($v['profit'] === null || abs((float) $v['profit'] - $dbProfit) < 5)),
+            ];
+        }
+        usort($out, fn ($a, $b) => [$a['branch'], Carbon::parse('1 '.$a['month'])] <=> [$b['branch'], Carbon::parse('1 '.$b['month'])]);
+
+        return $out;
+    }
+
+    /**
+     * Cars the last sync could not settle, so counts can still differ: listed with the reason.
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function unmatchedUnits(SheetFeed $feed): array
+    {
+        $report = (array) ($feed->last_report ?? []);
+        $out = [];
+        foreach ((array) ($report['missing_from_tab'] ?? []) as $m) {
+            $out[] = ['plate' => (string) $m['plate'], 'reason' => $m['status'].' in the database; '.($m['note'] ?? 'not in the sheet')];
+        }
+        foreach ((array) ($report['conflicts'] ?? []) as $c) {
+            $out[] = ['plate' => (string) $c['plate'], 'reason' => $c['status'].' in the database, '.($c['sheet_status'] ?? '').' in the sheet (not changed)'];
+        }
+        foreach ((array) ($report['skipped_new'] ?? []) as $n) {
+            $out[] = ['plate' => (string) $n['plate'], 'reason' => 'In the sheet but not added ('.($n['status'] ?? '').')'];
+        }
+        foreach ((array) ($report['bad_rows'] ?? []) as $b) {
+            $out[] = ['plate' => (string) ($b['plate'] ?: 'row '.$b['row']), 'reason' => 'Sheet row '.$b['row'].' has no readable plate number ('.$b['unit'].')'];
+        }
+
+        return $out;
     }
 
     /**
@@ -492,6 +610,7 @@ class AvailableSheetSync
                         $grid[] = $values[$i] ?? [];
                     }
                 }
+                $this->lastDownload = ['token' => $token, 'id' => $id, 'tab' => $tab, 'last' => $last];
 
                 return $grid;
             }
@@ -568,6 +687,8 @@ class AvailableSheetSync
         $bad = [];
         $duplicates = [];
         $skippedOld = 0;
+        $oldRows = [];
+        $oldNotes = [];
         $blankRun = 0;
         for ($i = $headerRow + 1, $n = count($grid); $i < $n; $i++) {
             $row = (array) $grid[$i];
@@ -585,14 +706,23 @@ class AvailableSheetSync
             $status = null;
             $branch = null;
             $other = false;
+            $isOld = false;
             if ($combined) {
-                if ($this->key($cell('DATASOURCE')) !== 'LIVESHEET') {
-                    $skippedOld++;
-
-                    continue;
-                }
                 [$status, $other] = $this->unitStatus($cell('UNITSTATUS'));
                 $branch = $this->text($cell('BRANCH'));
+                if ($this->key($cell('DATASOURCE')) !== 'LIVESHEET') {
+                    // OLD FILE rows only settle units that are no longer on the live sheet.
+                    $skippedOld++;
+                    $isOld = true;
+                    $oldPlate = $this->normalizePlate((string) $cell('PLATENUMBER'));
+                    if ($status !== 'Released') {
+                        if ($oldPlate !== '') {
+                            $oldNotes[$oldPlate] = 'Sheet old file: '.$this->text($cell('UNITSTATUS'));
+                        }
+
+                        continue;
+                    }
+                }
                 if ($status === null) {
                     $bad[] = ['row' => $i + 1, 'plate' => trim((string) $cell('PLATENUMBER')), 'unit' => 'Unknown UNIT STATUS "'.$this->text($cell('UNITSTATUS')).'"'];
 
@@ -603,11 +733,14 @@ class AvailableSheetSync
             $rawPlate = (string) $cell('PLATENUMBER');
             $plate = $this->normalizePlate($rawPlate);
             if (! preg_match('/^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{5,12}$/', $plate)) {
+                if ($isOld) {
+                    continue;
+                }
                 $bad[] = ['row' => $i + 1, 'plate' => trim($rawPlate), 'unit' => trim($this->text($cell('YEAR')).' '.$this->text($cell('MAKE')).' '.$this->text($cell('MODEL')))];
 
                 continue;
             }
-            if (isset($rows[$plate])) {
+            if (! $isOld && isset($rows[$plate])) {
                 $duplicates[] = $plate;
 
                 continue;
@@ -679,16 +812,29 @@ class AvailableSheetSync
                     'customer_gender' => $this->gender($cell('CUSTOMERGENDER')),
                     'customer_location' => $this->text($cell('CUSTOMERLOCATION')),
                     'customer_purpose' => $this->text($cell('CUSTOMERPURPOSE')),
+                    // The month block the private sheet counts this sale in (TOTALS GROUP, e.g. "SEPTEMBER 2026").
+                    'report_month' => $this->reportMonth($cell('TOTALSGROUP')),
                 ];
                 $item['sale'] = array_filter($sale, fn ($v) => $v !== null);
                 if ($status === 'Released' && isset($item['sale']['sales_price']) && $item['sale']['sales_price'] > 0) {
                     $item['totals']['sold_price'] = $item['sale']['sales_price'];
                 }
             }
-            $rows[$plate] = $item;
+            if ($isOld) {
+                $oldRows[$plate] ??= $item + ['from_old_file' => true];
+            } else {
+                $rows[$plate] = $item;
+            }
         }
 
-        return ['rows' => $rows, 'bad_rows' => $bad, 'duplicates' => array_values(array_unique($duplicates)), 'skipped_old' => $skippedOld];
+        return [
+            'rows' => $rows,
+            'bad_rows' => $bad,
+            'duplicates' => array_values(array_unique($duplicates)),
+            'skipped_old' => $skippedOld,
+            'old_rows' => $oldRows,
+            'old_notes' => $oldNotes,
+        ];
     }
 
     /**
@@ -701,7 +847,8 @@ class AvailableSheetSync
     private function apply(SheetFeed $feed, array $parsed, ?User $user, bool $dryRun, array $previousHashes = []): array
     {
         $combined = $feed->isCombined();
-        $locked = $combined ? ['Forfeited', 'Archived'] : ['Reserved', 'Released', 'Forfeited', 'Archived'];
+        // Combined sheet: it is the source of truth for every status except Archived.
+        $locked = $combined ? ['Archived'] : ['Reserved', 'Released', 'Forfeited', 'Archived'];
         $report = [
             'kind' => $feed->kind,
             'checked_at' => now()->toDateTimeString(),
@@ -752,7 +899,7 @@ class AvailableSheetSync
                 $branchId = $combined
                     ? ($branches[$this->key($row['branch'])] ?? null)
                     : $feed->branch_location_id;
-                $rowHash = hash('sha256', json_encode([$row, $branchId, $feed->kind, $feed->add_new_units]));
+                $rowHash = hash('sha256', json_encode([$row, $branchId, $feed->kind, $feed->add_new_units, self::RULES_VERSION]));
                 $report['row_hashes'][$plate] = $rowHash;
 
                 // The row is the same as at the last sync: nothing to update.
@@ -767,7 +914,7 @@ class AvailableSheetSync
                 }
 
                 if (! $vehicle) {
-                    if (! $feed->add_new_units || $row['other_list']) {
+                    if (! $feed->add_new_units || (! $combined && $row['other_list'])) {
                         $report['skipped_new'][] = ['plate' => $plate, 'unit' => $label, 'status' => $row['status']];
 
                         continue;
@@ -776,7 +923,7 @@ class AvailableSheetSync
                     $after = $this->snapshot($vehicle);
                     $report['added']++;
                     $report['changes'][] = ['action' => 'created', 'plate' => $plate, 'unit' => $label, 'status' => $vehicle->status, 'fields' => []];
-                    $history[] = ['action' => 'created', 'plate' => $plate, 'vehicle_id' => $vehicle->id, 'label' => $label, 'before' => null, 'after' => $after];
+                    $history[] = ['action' => 'created', 'plate' => $plate, 'vehicle_id' => $vehicle->id, 'label' => $label, 'before' => null];
                     if ((float) $vehicle->purchase_price <= 0) {
                         $report['missing_price'][] = ['plate' => $plate, 'unit' => $label, 'vehicle_id' => $vehicle->id];
                     }
@@ -807,7 +954,7 @@ class AvailableSheetSync
                 }
                 $report['updated']++;
                 $report['changes'][] = ['action' => 'updated', 'plate' => $plate, 'unit' => $label, 'vehicle_id' => $vehicle->id, 'fields' => $fields];
-                $history[] = ['action' => 'updated', 'plate' => $plate, 'vehicle_id' => $vehicle->id, 'label' => $label, 'before' => $before, 'after' => $after];
+                $history[] = ['action' => 'updated', 'plate' => $plate, 'vehicle_id' => $vehicle->id, 'label' => $label, 'before' => $this->compact($before, $after)];
             }
 
             $stock = Vehicle::query()->orderBy('plate_number');
@@ -819,14 +966,37 @@ class AvailableSheetSync
                 $stock->whereRaw('1 = 0');
             }
             foreach ($stock->get(['id', 'plate_number', 'year', 'make', 'model', 'status']) as $vehicle) {
-                if (! isset($parsed['rows'][$this->normalizePlate($vehicle->plate_number)])) {
-                    $report['missing_from_tab'][] = [
-                        'plate' => $vehicle->plate_number,
-                        'unit' => trim($vehicle->year.' '.$vehicle->make.' '.$vehicle->model),
-                        'status' => $vehicle->status,
-                        'vehicle_id' => $vehicle->id,
-                    ];
+                $plate = $this->normalizePlate($vehicle->plate_number);
+                if (isset($parsed['rows'][$plate])) {
+                    continue;
                 }
+                // Gone from the live rows but released in the sheet's old file: follow the sheet.
+                $old = $combined ? ($parsed['old_rows'][$plate] ?? null) : null;
+                if ($old !== null) {
+                    $vehicle = Vehicle::query()->find($vehicle->id);
+                    $label = trim(($old['year'] ?? '').' '.($old['make'] ?? '').' '.($old['model'] ?? ''));
+                    $before = $this->snapshot($vehicle);
+                    $this->update($feed, $vehicle, $old, $branches[$this->key($old['branch'])] ?? $vehicle->branch_location_id);
+                    $after = $this->snapshot($vehicle);
+                    $fields = $this->diff($before, $after);
+                    if ($fields !== []) {
+                        $report['updated']++;
+                        if (isset($fields['status'])) {
+                            $report['status_changed']++;
+                        }
+                        $report['changes'][] = ['action' => 'updated', 'plate' => $plate, 'unit' => $label.' (sheet old file)', 'vehicle_id' => $vehicle->id, 'fields' => $fields];
+                        $history[] = ['action' => 'updated', 'plate' => $plate, 'vehicle_id' => $vehicle->id, 'label' => $label, 'before' => $this->compact($before, $after)];
+                    }
+
+                    continue;
+                }
+                $report['missing_from_tab'][] = [
+                    'plate' => $vehicle->plate_number,
+                    'unit' => trim($vehicle->year.' '.$vehicle->make.' '.$vehicle->model),
+                    'status' => $vehicle->status,
+                    'vehicle_id' => $vehicle->id,
+                    'note' => $parsed['old_notes'][$plate] ?? 'Not in the sheet',
+                ];
             }
 
             if ($dryRun) {
@@ -1026,7 +1196,41 @@ class AvailableSheetSync
     }
 
     /**
-     * @param  array<string, mixed>  $snapshot
+     * Only what undo needs: the old values of fields that changed, and null for a row the sync created.
+     * Keeps the history small enough for MySQL's packet limit when hundreds of units change.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @return array<string, mixed>
+     */
+    private function compact(array $before, array $after): array
+    {
+        $out = [];
+        foreach (['vehicle', 'expense', 'detail'] as $part) {
+            if (($before[$part] ?? null) === null) {
+                if (($after[$part] ?? null) !== null) {
+                    $out[$part] = null;
+                }
+
+                continue;
+            }
+            $changed = [];
+            foreach ((array) $before[$part] as $field => $old) {
+                $new = $after[$part][$field] ?? null;
+                if ((string) $old !== (string) $new && ! (is_numeric($old) && is_numeric($new) && (float) $old === (float) $new)) {
+                    $changed[$field] = $old;
+                }
+            }
+            if ($changed !== []) {
+                $out[$part] = $changed;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot  full snapshot, or a compact one (only the parts and fields that changed)
      */
     private function restore(array $snapshot, int $vehicleId): void
     {
@@ -1034,21 +1238,21 @@ class AvailableSheetSync
         if (! $vehicle) {
             return;
         }
-        $vehicle->fill($snapshot['vehicle'] ?? []);
-        $vehicle->save();
-
-        $expense = VehicleExpense::query()->where('plate_number', $vehicle->plate_number)->first();
-        if (is_array($snapshot['expense'] ?? null)) {
-            ($expense ?? new VehicleExpense(['plate_number' => $vehicle->plate_number]))->fill($snapshot['expense'])->save();
-        } elseif ($expense) {
-            $expense->delete();
+        if (is_array($snapshot['vehicle'] ?? null)) {
+            $vehicle->fill($snapshot['vehicle']);
+            $vehicle->save();
         }
 
-        $detail = VehicleStatusDetail::query()->where('plate_number', $vehicle->plate_number)->first();
-        if (is_array($snapshot['detail'] ?? null)) {
-            ($detail ?? new VehicleStatusDetail(['plate_number' => $vehicle->plate_number]))->fill($snapshot['detail'])->save();
-        } elseif ($detail) {
-            $detail->delete();
+        foreach (['expense' => VehicleExpense::class, 'detail' => VehicleStatusDetail::class] as $part => $class) {
+            if (! array_key_exists($part, $snapshot)) {
+                continue;
+            }
+            $row = $class::query()->where('plate_number', $vehicle->plate_number)->first();
+            if (is_array($snapshot[$part])) {
+                ($row ?? new $class(['plate_number' => $vehicle->plate_number]))->fill($snapshot[$part])->save();
+            } elseif ($row) {
+                $row->delete();
+            }
         }
     }
 
@@ -1119,6 +1323,82 @@ class AvailableSheetSync
     public function normalizePlate(?string $plate): string
     {
         return preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $plate)) ?? '';
+    }
+
+    /** "SEPTEMBER 2026" -> 2026-09-01; anything else (NOT IN TOTALS, OLD FILE) -> null. */
+    private function reportMonth(mixed $value): ?string
+    {
+        $v = strtoupper(trim((string) $value));
+        if (! preg_match('/^(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER) (\d{4})$/', $v)) {
+            return null;
+        }
+        try {
+            return Carbon::parse('1 '.$v)->startOfMonth()->toDateString();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Units still Available/Reserved in the system but gone from the live rows: read just their
+     * rows from the old-file part of ALL UNITS (one column, then only the matching rows).
+     *
+     * @param  array<string, mixed>  $parsed
+     */
+    private function addOldFileRows(array &$parsed): void
+    {
+        $missing = [];
+        foreach (Vehicle::query()->whereIn('status', ['Available', 'Under Maintenance', 'Reserved'])->pluck('plate_number') as $plate) {
+            $key = $this->normalizePlate($plate);
+            if ($key !== '' && ! isset($parsed['rows'][$key])) {
+                $missing[$key] = true;
+            }
+        }
+        $d = $this->lastDownload;
+        if ($missing === [] || ! $d) {
+            return;
+        }
+        try {
+            $base = "https://sheets.googleapis.com/v4/spreadsheets/{$d['id']}/values";
+            $header = (array) (Http::withToken($d['token'])->timeout(30)->get($base.'/'.rawurlencode($d['tab'].'!A1:BZ1'))->json('values.0') ?? []);
+            $plateCol = null;
+            foreach ($header as $i => $cell) {
+                if ($this->key($cell) === 'PLATENUMBER') {
+                    $plateCol = $i;
+                    break;
+                }
+            }
+            if ($plateCol === null) {
+                return;
+            }
+            $letter = '';
+            for ($n = $plateCol + 1; $n > 0; $n = intdiv($n - 1, 26)) {
+                $letter = chr(65 + ($n - 1) % 26).$letter;
+            }
+            $from = $d['last'] + 1;
+            $column = (array) (Http::withToken($d['token'])->timeout(60)
+                ->get($base.'/'.rawurlencode($d['tab'].'!'.$letter.$from.':'.$letter))->json('values') ?? []);
+            $rowsWanted = [];
+            foreach ($column as $i => $cell) {
+                if (isset($missing[$this->normalizePlate((string) ($cell[0] ?? ''))])) {
+                    $rowsWanted[] = $from + $i;
+                }
+            }
+            if ($rowsWanted === []) {
+                return;
+            }
+            $query = implode('&', array_map(fn ($r) => 'ranges='.rawurlencode($d['tab'].'!A'.$r.':BZ'.$r), array_slice($rowsWanted, 0, 100)));
+            $batch = Http::withToken($d['token'])->timeout(60)->get($base.':batchGet?'.$query.'&valueRenderOption=FORMATTED_VALUE');
+            $grid = [$header];
+            foreach ((array) $batch->json('valueRanges', []) as $range) {
+                $grid[] = (array) ($range['values'][0] ?? []);
+            }
+            $old = $this->parse($grid, true);
+            $parsed['old_rows'] = $old['old_rows'] + ($parsed['old_rows'] ?? []);
+            $parsed['old_notes'] = $old['old_notes'] + ($parsed['old_notes'] ?? []);
+        } catch (Throwable) {
+            // Missing units simply stay listed when the lookup fails.
+        }
     }
 
     /**

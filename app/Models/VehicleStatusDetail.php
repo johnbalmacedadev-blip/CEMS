@@ -28,6 +28,7 @@ class VehicleStatusDetail extends Model
         'sale_status',
         'transfer_cost',
         'release_date',
+        'report_month',
         'days_from_reservation_to_release',
         'has_insurance',
         'insurance_value',
@@ -47,6 +48,7 @@ class VehicleStatusDetail extends Model
     protected $casts = [
         'sale_date' => 'date',
         'release_date' => 'date',
+        'report_month' => 'date',
         'customer_date_of_birth' => 'date',
         'sales_price' => 'decimal:2',
         'sale_reservation_amount' => 'decimal:2',

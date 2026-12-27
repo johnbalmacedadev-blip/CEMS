@@ -359,7 +359,12 @@
     function n(v) { return v == null ? '' : Number(v).toLocaleString(); }
     function paintCounts(el, c) {
         if (c.error) { el.innerHTML = '<div class="small text-danger">Counts unavailable: ' + esc(c.error) + '</div>'; return; }
-        var html = '<table class="table table-sm table-bordered align-middle mb-0 small">'
+        var html = '';
+        if (c.covered) {
+            html += '<div class="d-flex align-items-center gap-2 mb-2"><span class="badge bg-primary fs-6"><i class="fas fa-calendar-days me-1"></i>Covers ' + esc(c.covered) + '</span>'
+                + '<span class="small text-muted">Months the sheet\'s released totals cover. Database released counts below use the same months.</span></div>';
+        }
+        html += '<table class="table table-sm table-bordered align-middle mb-0 small">'
             + '<thead class="table-dark"><tr><th>Live tab</th><th class="text-end">Units in live sheet</th><th class="text-end">Units in ALL UNITS</th>'
             + '<th>Sheet match</th><th class="text-end">In database</th><th>Database match</th><th>Note</th></tr></thead><tbody>';
         c.rows.forEach(function (r) {
@@ -371,7 +376,30 @@
             html += '<tr' + bold + '><td>' + esc(r.tab) + '</td><td class="text-end">' + n(r.live) + '</td><td class="text-end">' + n(r.all_units)
                 + '</td><td>' + sheetOk + '</td><td class="text-end">' + n(r.database) + '</td><td>' + dbOk + '</td><td class="text-muted">' + esc(r.note) + '</td></tr>';
         });
-        el.innerHTML = html + '</tbody></table><div class="small text-muted mt-1">From the sheet\'s SYNC STATUS tab, refreshed every minute.</div>';
+        html += '</tbody></table><div class="small text-muted mt-1 mb-3">From the sheet\'s SYNC STATUS tab, refreshed every minute.</div>';
+        if (c.months && c.months.length) {
+            html += '<div class="fw-semibold small mb-1">Released per month (same month blocks as the sheet)</div>'
+                + '<table class="table table-sm table-bordered align-middle mb-0 small"><thead class="table-light"><tr>'
+                + '<th>Branch</th><th>Month</th><th class="text-end">Sheet units</th><th class="text-end">Database units</th>'
+                + '<th class="text-end">Sheet profit</th><th class="text-end">Database profit</th><th>Match</th>'
+                + '<th class="text-end text-muted">Database by release date</th></tr></thead><tbody>';
+            c.months.forEach(function (m) {
+                var ok = m.match === null ? '' : (m.match
+                    ? '<span class="text-success"><i class="fas fa-circle-check me-1"></i>Same</span>'
+                    : '<span class="text-danger fw-semibold"><i class="fas fa-circle-exclamation me-1"></i>Different</span>');
+                html += '<tr><td>' + esc(m.branch) + '</td><td>' + esc(m.month) + '</td><td class="text-end">' + n(m.sheet_units)
+                    + '</td><td class="text-end">' + n(m.db_units) + '</td><td class="text-end">' + n(m.sheet_profit) + '</td><td class="text-end">'
+                    + n(m.db_profit) + '</td><td>' + ok + '</td><td class="text-end text-muted">' + n(m.by_release_date) + '</td></tr>';
+            });
+            html += '</tbody></table><div class="small text-muted mt-1 mb-3">The sheet counts a sale in the month block it sits in, which can differ from its release date. '
+                + 'The database stores that month block with each sale so both use the same months.</div>';
+        }
+        if (c.unmatched && c.unmatched.length) {
+            html += '<div class="fw-semibold small mb-1">Cars behind the remaining differences (' + c.unmatched.length + ')</div><ul class="small mb-0">';
+            c.unmatched.forEach(function (u) { html += '<li><strong>' + esc(u.plate) + '</strong>: ' + esc(u.reason) + '</li>'; });
+            html += '</ul>';
+        }
+        el.innerHTML = html;
     }
     function poll(box) {
         fetch(box.dataset.statusUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
