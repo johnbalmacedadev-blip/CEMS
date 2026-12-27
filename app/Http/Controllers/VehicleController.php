@@ -406,16 +406,6 @@ class VehicleController extends Controller
             });
         }
 
-        // Available tab: which part of the combined sheet lists the unit (main list, FASTBREAK/OTHER, not on the sheet).
-        $sheetList = (string) $request->get('sheet_list', '');
-        if ($status === 'Available' && in_array($sheetList, ['main', 'fastbreak', 'not_in_sheet'], true)) {
-            if ($sheetList === 'not_in_sheet') {
-                $query->where(fn ($q) => $q->whereNull('sheet_list')->orWhereIn('sheet_list', ['not_in_sheet', 'old_file']));
-            } else {
-                $query->where('sheet_list', $sheetList);
-            }
-        }
-
         // Available tab: purchase date range.
         if ($status === 'Available') {
             if (is_string($purchaseDateFrom) && trim($purchaseDateFrom) !== '') {
@@ -647,7 +637,7 @@ class VehicleController extends Controller
             }
         }
         if ($status !== 'Available') {
-            foreach (['purchase_date_from', 'purchase_date_to', 'sheet_list'] as $key) {
+            foreach (['purchase_date_from', 'purchase_date_to'] as $key) {
                 if (array_key_exists($key, $cleanQuery) && $cleanQuery[$key] !== null && $cleanQuery[$key] !== '') {
                     unset($cleanQuery[$key]);
                     $needsRedirect = true;
@@ -682,8 +672,6 @@ class VehicleController extends Controller
         $releaseDateTo = $request->get('release_date_to');
         $purchaseDateFrom = $request->get('purchase_date_from');
         $purchaseDateTo = $request->get('purchase_date_to');
-        $sheetList = (string) $request->get('sheet_list', '');
-        $sheetListCounts = [];
         $branchLocationId = $request->get('branch_location_id');
 
         if ($status === 'Miscellaneous') {
@@ -773,8 +761,6 @@ class VehicleController extends Controller
                 'releaseDateTo',
             'purchaseDateFrom',
             'purchaseDateTo',
-            'sheetList',
-            'sheetListCounts',
                 'branchLocationId',
                 'branches',
                 'availableCount',
@@ -837,19 +823,6 @@ class VehicleController extends Controller
             $unassignedLocationCount = (clone $locationSummaryBase)->whereNull('branch_location_id')->count();
             $excelReconcileNotes = ExcelUnitReconcile::notesForRequest($request);
 
-            if ($status === 'Available' && Schema::hasColumn('vehicles', 'sheet_list')) {
-                $listParams = $request->all();
-                unset($listParams['sheet_list'], $listParams['page']);
-                $byList = $this->vehiclesIndexBaseQuery(new Request($listParams))->reorder()
-                    ->selectRaw("COALESCE(sheet_list, '') as list, COUNT(*) as total")->groupBy('list')->pluck('total', 'list');
-                $sheetListCounts = [
-                    'all' => (int) $byList->sum(),
-                    'main' => (int) ($byList['main'] ?? 0),
-                    'fastbreak' => (int) ($byList['fastbreak'] ?? 0),
-                    'not_in_sheet' => (int) ($byList[''] ?? 0) + (int) ($byList['not_in_sheet'] ?? 0) + (int) ($byList['old_file'] ?? 0),
-                ];
-            }
-
             // When showing Excel Available extras, align location card totals to the workbook tabs.
             if ($status === 'Available' && $request->boolean('include_excel_available')) {
                 $excelAvailableByBranch = ExcelUnitReconcile::excelAvailableCountsByBranch();
@@ -905,8 +878,6 @@ class VehicleController extends Controller
             'releaseDateTo',
             'purchaseDateFrom',
             'purchaseDateTo',
-            'sheetList',
-            'sheetListCounts',
             'branchLocationId',
             'branches',
             'availableCount',
