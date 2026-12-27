@@ -28,7 +28,7 @@
         </p>
         <ul class="small text-muted mb-2">
             <li><strong>Combined ALL UNITS tab:</strong> follows the sheet for branch and status (Available, Reserved, Released), car details,
-                repairs, purchase price (when above 0), totals and sale details. Units Forfeited or Archived in the system are skipped and listed.</li>
+                repairs, purchase price (when above 0), totals and sale details. Units gone from the live rows follow the sheet's old file when it says Released. Only Archived units are never changed.</li>
             <li><strong>One branch's AVAILABLE tab:</strong> updates details and repairs only; never changes status or purchase price.</li>
         </ul>
         <p class="small mb-3">
