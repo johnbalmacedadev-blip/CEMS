@@ -303,6 +303,8 @@ class VehicleController extends Controller
         $reservationDate = $request->get('reservation_date');
         $releaseDateFrom = $request->get('release_date_from');
         $releaseDateTo = $request->get('release_date_to');
+        $purchaseDateFrom = $request->get('purchase_date_from');
+        $purchaseDateTo = $request->get('purchase_date_to');
         $branchLocationId = $request->get('branch_location_id');
 
         $with = ['make', 'vehicleModel', 'primaryImage', 'branchLocation'];
@@ -402,6 +404,16 @@ class VehicleController extends Controller
                     $q->whereDate('release_date', '<=', trim($releaseDateTo));
                 }
             });
+        }
+
+        // Available tab: purchase date range.
+        if ($status === 'Available') {
+            if (is_string($purchaseDateFrom) && trim($purchaseDateFrom) !== '') {
+                $query->whereDate('purchase_date', '>=', trim($purchaseDateFrom));
+            }
+            if (is_string($purchaseDateTo) && trim($purchaseDateTo) !== '') {
+                $query->whereDate('purchase_date', '<=', trim($purchaseDateTo));
+            }
         }
 
         return $query->orderBy('created_at', 'desc');
@@ -624,6 +636,14 @@ class VehicleController extends Controller
                 }
             }
         }
+        if ($status !== 'Available') {
+            foreach (['purchase_date_from', 'purchase_date_to'] as $key) {
+                if (array_key_exists($key, $cleanQuery) && $cleanQuery[$key] !== null && $cleanQuery[$key] !== '') {
+                    unset($cleanQuery[$key]);
+                    $needsRedirect = true;
+                }
+            }
+        }
         if ($status !== 'Reserved') {
             foreach (['reservation_date_from', 'reservation_date_to', 'reservation_date'] as $key) {
                 if (array_key_exists($key, $cleanQuery) && $cleanQuery[$key] !== null && $cleanQuery[$key] !== '') {
@@ -650,6 +670,8 @@ class VehicleController extends Controller
         $reservationDateTo = $request->get('reservation_date_to');
         $releaseDateFrom = $request->get('release_date_from');
         $releaseDateTo = $request->get('release_date_to');
+        $purchaseDateFrom = $request->get('purchase_date_from');
+        $purchaseDateTo = $request->get('purchase_date_to');
         $branchLocationId = $request->get('branch_location_id');
 
         if ($status === 'Miscellaneous') {
@@ -737,6 +759,8 @@ class VehicleController extends Controller
                 'reservationDateTo',
                 'releaseDateFrom',
                 'releaseDateTo',
+            'purchaseDateFrom',
+            'purchaseDateTo',
                 'branchLocationId',
                 'branches',
                 'availableCount',
@@ -852,6 +876,8 @@ class VehicleController extends Controller
             'reservationDateTo',
             'releaseDateFrom',
             'releaseDateTo',
+            'purchaseDateFrom',
+            'purchaseDateTo',
             'branchLocationId',
             'branches',
             'availableCount',

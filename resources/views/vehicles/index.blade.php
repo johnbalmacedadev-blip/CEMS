@@ -52,7 +52,8 @@
             @php
                 $hasExtraFilters = ($yearFrom ?? null) || ($yearTo ?? null) || ($transmission ?? null) || ($fuelType ?? null) || ($bodyType ?? null) || ($purchasedFrom ?? null) || ($branchLocationId ?? null)
                     || (($status ?? '') === 'Reserved' && (($reservationDateFrom ?? null) || ($reservationDateTo ?? null)))
-                    || (($status ?? '') === 'Released' && (($releaseDateFrom ?? null) || ($releaseDateTo ?? null)));
+                    || (($status ?? '') === 'Released' && (($releaseDateFrom ?? null) || ($releaseDateTo ?? null)))
+                    || (($status ?? '') === 'Available' && (($purchaseDateFrom ?? null) || ($purchaseDateTo ?? null)));
                 $hasActiveFilters = $search || $status !== 'all' || $hasExtraFilters;
                 $selectedBranchName = null;
                 if (!empty($branchLocationId) && isset($branches)) {
@@ -146,6 +147,16 @@
                             <input type="text" class="form-control" name="purchased_from" placeholder="Seller / source"
                                    value="{{ $purchasedFrom ?? '' }}">
                         </div>
+                        <div class="col-lg-3 col-md-6 purchase-date-filter-field" @if(($status ?? '') !== 'Available') style="display:none" @endif>
+                            <label class="form-label small mb-0">Purchase date from</label>
+                            <input type="date" class="form-control" name="purchase_date_from" id="purchase_date_from"
+                                   value="{{ ($status ?? '') === 'Available' ? ($purchaseDateFrom ?? '') : '' }}">
+                        </div>
+                        <div class="col-lg-3 col-md-6 purchase-date-filter-field" @if(($status ?? '') !== 'Available') style="display:none" @endif>
+                            <label class="form-label small mb-0">Purchase date to</label>
+                            <input type="date" class="form-control" name="purchase_date_to" id="purchase_date_to"
+                                   value="{{ ($status ?? '') === 'Available' ? ($purchaseDateTo ?? '') : '' }}">
+                        </div>
                         <div class="col-lg-3 col-md-6 reservation-date-filter-field" @if(($status ?? '') !== 'Reserved') style="display:none" @endif>
                             <label class="form-label small mb-0">Reservation date from</label>
                             <input type="date" class="form-control" name="reservation_date_from" id="reservation_date_from"
@@ -218,6 +229,12 @@
                             @if($purchasedFrom)
                                 <span class="badge badge-neutral">From: {{ Str::limit($purchasedFrom, 24) }} <a href="{{ route('vehicles.index', request()->except('purchased_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
+                            @if(($status ?? '') === 'Available' && ($purchaseDateFrom ?? null))
+                                <span class="badge badge-neutral">Purchased ≥ {{ date('M d, Y', strtotime($purchaseDateFrom)) }} <a href="{{ route('vehicles.index', request()->except('purchase_date_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
+                            @endif
+                            @if(($status ?? '') === 'Available' && ($purchaseDateTo ?? null))
+                                <span class="badge badge-neutral">Purchased ≤ {{ date('M d, Y', strtotime($purchaseDateTo)) }} <a href="{{ route('vehicles.index', request()->except('purchase_date_to', 'page')) }}" class="text-white ms-1">&times;</a></span>
+                            @endif
                             @if(($status ?? '') === 'Reserved' && $reservationDateFrom)
                                 <span class="badge badge-neutral">Reservation ≥ {{ date('M d, Y', strtotime($reservationDateFrom)) }} <a href="{{ route('vehicles.index', request()->except('reservation_date_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
@@ -245,6 +262,9 @@
                     }
                     if ($targetStatus !== 'Reserved') {
                         array_push($drop, 'reservation_date_from', 'reservation_date_to', 'reservation_date');
+                    }
+                    if ($targetStatus !== 'Available') {
+                        array_push($drop, 'purchase_date_from', 'purchase_date_to');
                     }
                     if ($targetStatus !== 'Miscellaneous') {
                         array_push($drop, 'misc_location', 'misc_year', 'misc_month');
@@ -1734,14 +1754,31 @@
         }
     }
 
+    const purchaseDateFields = document.querySelectorAll('.purchase-date-filter-field');
+    function togglePurchaseDateFilter() {
+        const selected = statusSelect ? statusSelect.value : currentStatus;
+        const show = selected === 'Available' || selected === '';
+        purchaseDateFields.forEach(function (el) {
+            el.style.display = show ? '' : 'none';
+        });
+        if (!show) {
+            ['purchase_date_from', 'purchase_date_to'].forEach(function (id) {
+                const input = document.getElementById(id);
+                if (input) input.value = '';
+            });
+        }
+    }
+
     if (statusSelect) {
         statusSelect.addEventListener('change', function () {
             toggleReleaseDateFilters();
             toggleReservationDateFilter();
+            togglePurchaseDateFilter();
         });
     }
     toggleReleaseDateFilters();
     toggleReservationDateFilter();
+    togglePurchaseDateFilter();
 
     // Location card checkboxes: reload with only checked locations in the result list.
     (function () {

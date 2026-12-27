@@ -979,6 +979,8 @@ class ExcelUnitReconcile
             'reservation_date',
             'release_date_from',
             'release_date_to',
+            'purchase_date_from',
+            'purchase_date_to',
         ];
 
         foreach ($keys as $key) {
