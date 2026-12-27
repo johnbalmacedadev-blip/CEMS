@@ -981,6 +981,7 @@ class ExcelUnitReconcile
             'release_date_to',
             'purchase_date_from',
             'purchase_date_to',
+            'sheet_list',
         ];
 
         foreach ($keys as $key) {

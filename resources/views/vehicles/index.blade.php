@@ -53,7 +53,7 @@
                 $hasExtraFilters = ($yearFrom ?? null) || ($yearTo ?? null) || ($transmission ?? null) || ($fuelType ?? null) || ($bodyType ?? null) || ($purchasedFrom ?? null) || ($branchLocationId ?? null)
                     || (($status ?? '') === 'Reserved' && (($reservationDateFrom ?? null) || ($reservationDateTo ?? null)))
                     || (($status ?? '') === 'Released' && (($releaseDateFrom ?? null) || ($releaseDateTo ?? null)))
-                    || (($status ?? '') === 'Available' && (($purchaseDateFrom ?? null) || ($purchaseDateTo ?? null)));
+                    || (($status ?? '') === 'Available' && (($purchaseDateFrom ?? null) || ($purchaseDateTo ?? null) || ($sheetList ?? '') !== ''));
                 $hasActiveFilters = $search || $status !== 'all' || $hasExtraFilters;
                 $selectedBranchName = null;
                 if (!empty($branchLocationId) && isset($branches)) {
@@ -157,6 +157,16 @@
                             <input type="date" class="form-control" name="purchase_date_to" id="purchase_date_to"
                                    value="{{ ($status ?? '') === 'Available' ? ($purchaseDateTo ?? '') : '' }}">
                         </div>
+                        <div class="col-lg-3 col-md-6 purchase-date-filter-field" @if(($status ?? '') !== 'Available') style="display:none" @endif>
+                            <label class="form-label small mb-0">Combined sheet list</label>
+                            @php $sl = ($status ?? '') === 'Available' ? ($sheetList ?? '') : ''; @endphp
+                            <select class="form-select" name="sheet_list" id="sheet_list">
+                                <option value="" @selected($sl === '')>All available</option>
+                                <option value="main" @selected($sl === 'main')>Main list only (hide FASTBREAK)</option>
+                                <option value="fastbreak" @selected($sl === 'fastbreak')>FASTBREAK/OTHER only</option>
+                                <option value="not_in_sheet" @selected($sl === 'not_in_sheet')>Not on the sheet</option>
+                            </select>
+                        </div>
                         <div class="col-lg-3 col-md-6 reservation-date-filter-field" @if(($status ?? '') !== 'Reserved') style="display:none" @endif>
                             <label class="form-label small mb-0">Reservation date from</label>
                             <input type="date" class="form-control" name="reservation_date_from" id="reservation_date_from"
@@ -235,6 +245,9 @@
                             @if(($status ?? '') === 'Available' && ($purchaseDateTo ?? null))
                                 <span class="badge badge-neutral">Purchased ≤ {{ date('M d, Y', strtotime($purchaseDateTo)) }} <a href="{{ route('vehicles.index', request()->except('purchase_date_to', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
+                            @if(($status ?? '') === 'Available' && in_array($sheetList ?? '', ['main', 'fastbreak', 'not_in_sheet'], true))
+                                <span class="badge badge-neutral">{{ ['main' => 'Main list only', 'fastbreak' => 'FASTBREAK/OTHER only', 'not_in_sheet' => 'Not on the sheet'][$sheetList] }} <a href="{{ route('vehicles.index', request()->except('sheet_list', 'page')) }}" class="text-white ms-1">&times;</a></span>
+                            @endif
                             @if(($status ?? '') === 'Reserved' && $reservationDateFrom)
                                 <span class="badge badge-neutral">Reservation ≥ {{ date('M d, Y', strtotime($reservationDateFrom)) }} <a href="{{ route('vehicles.index', request()->except('reservation_date_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
@@ -264,7 +277,7 @@
                         array_push($drop, 'reservation_date_from', 'reservation_date_to', 'reservation_date');
                     }
                     if ($targetStatus !== 'Available') {
-                        array_push($drop, 'purchase_date_from', 'purchase_date_to');
+                        array_push($drop, 'purchase_date_from', 'purchase_date_to', 'sheet_list');
                     }
                     if ($targetStatus !== 'Miscellaneous') {
                         array_push($drop, 'misc_location', 'misc_year', 'misc_month');
@@ -1762,7 +1775,7 @@
             el.style.display = show ? '' : 'none';
         });
         if (!show) {
-            ['purchase_date_from', 'purchase_date_to'].forEach(function (id) {
+            ['purchase_date_from', 'purchase_date_to', 'sheet_list'].forEach(function (id) {
                 const input = document.getElementById(id);
                 if (input) input.value = '';
             });

@@ -305,6 +305,7 @@ class VehicleController extends Controller
         $releaseDateTo = $request->get('release_date_to');
         $purchaseDateFrom = $request->get('purchase_date_from');
         $purchaseDateTo = $request->get('purchase_date_to');
+        $sheetList = (string) $request->get('sheet_list', '');
         $branchLocationId = $request->get('branch_location_id');
 
         $with = ['make', 'vehicleModel', 'primaryImage', 'branchLocation'];
@@ -404,6 +405,16 @@ class VehicleController extends Controller
                     $q->whereDate('release_date', '<=', trim($releaseDateTo));
                 }
             });
+        }
+
+        // Available tab: which part of the combined sheet lists the unit (main list, FASTBREAK/OTHER, not on the sheet).
+        $sheetList = (string) $request->get('sheet_list', '');
+        if ($status === 'Available' && in_array($sheetList, ['main', 'fastbreak', 'not_in_sheet'], true)) {
+            if ($sheetList === 'not_in_sheet') {
+                $query->where(fn ($q) => $q->whereNull('sheet_list')->orWhereIn('sheet_list', ['not_in_sheet', 'old_file']));
+            } else {
+                $query->where('sheet_list', $sheetList);
+            }
         }
 
         // Available tab: purchase date range.
@@ -637,7 +648,7 @@ class VehicleController extends Controller
             }
         }
         if ($status !== 'Available') {
-            foreach (['purchase_date_from', 'purchase_date_to'] as $key) {
+            foreach (['purchase_date_from', 'purchase_date_to', 'sheet_list'] as $key) {
                 if (array_key_exists($key, $cleanQuery) && $cleanQuery[$key] !== null && $cleanQuery[$key] !== '') {
                     unset($cleanQuery[$key]);
                     $needsRedirect = true;
@@ -672,6 +683,7 @@ class VehicleController extends Controller
         $releaseDateTo = $request->get('release_date_to');
         $purchaseDateFrom = $request->get('purchase_date_from');
         $purchaseDateTo = $request->get('purchase_date_to');
+        $sheetList = (string) $request->get('sheet_list', '');
         $branchLocationId = $request->get('branch_location_id');
 
         if ($status === 'Miscellaneous') {
@@ -761,6 +773,7 @@ class VehicleController extends Controller
                 'releaseDateTo',
             'purchaseDateFrom',
             'purchaseDateTo',
+            'sheetList',
                 'branchLocationId',
                 'branches',
                 'availableCount',
@@ -878,6 +891,7 @@ class VehicleController extends Controller
             'releaseDateTo',
             'purchaseDateFrom',
             'purchaseDateTo',
+            'sheetList',
             'branchLocationId',
             'branches',
             'availableCount',
