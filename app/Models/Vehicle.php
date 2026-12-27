@@ -10,6 +10,7 @@ class Vehicle extends Model
     use HasFactory;
 
     protected $fillable = [
+        'sheet_list',
         'year',
         'make_id',
         'model_id',

@@ -53,7 +53,7 @@
                 $hasExtraFilters = ($yearFrom ?? null) || ($yearTo ?? null) || ($transmission ?? null) || ($fuelType ?? null) || ($bodyType ?? null) || ($purchasedFrom ?? null) || ($branchLocationId ?? null)
                     || (($status ?? '') === 'Reserved' && (($reservationDateFrom ?? null) || ($reservationDateTo ?? null)))
                     || (($status ?? '') === 'Released' && (($releaseDateFrom ?? null) || ($releaseDateTo ?? null)))
-                    || (($status ?? '') === 'Available' && (($purchaseDateFrom ?? null) || ($purchaseDateTo ?? null)));
+                    || (($status ?? '') === 'Available' && (($purchaseDateFrom ?? null) || ($purchaseDateTo ?? null) || in_array($sheetList ?? '', ['main', 'fastbreak', 'not_in_sheet'], true)));
                 $hasActiveFilters = $search || $status !== 'all' || $hasExtraFilters;
                 $selectedBranchName = null;
                 if (!empty($branchLocationId) && isset($branches)) {
@@ -77,6 +77,9 @@
                         <div id="vehicleFiltersCollapse" class="accordion-collapse collapse" data-bs-parent="#vehicleFiltersAccordion">
                             <div class="accordion-body pt-0">
                                 <form method="GET" action="{{ route('vehicles.index') }}" class="row g-3">
+                                @if(in_array($sheetList ?? '', ['main', 'fastbreak', 'not_in_sheet'], true))
+                                    <input type="hidden" name="sheet_list" value="{{ $sheetList }}">
+                                @endif
                         <div class="col-lg-4 col-md-6">
                             <label class="form-label small mb-0">Keywords</label>
                             <div class="input-group">
@@ -229,6 +232,9 @@
                             @if($purchasedFrom)
                                 <span class="badge badge-neutral">From: {{ Str::limit($purchasedFrom, 24) }} <a href="{{ route('vehicles.index', request()->except('purchased_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
+                            @if(($status ?? '') === 'Available' && in_array($sheetList ?? '', ['main', 'fastbreak', 'not_in_sheet'], true))
+                                <span class="badge badge-neutral">{{ ['main' => 'Main list only', 'fastbreak' => 'FASTBREAK/OTHER only', 'not_in_sheet' => 'Not on the sheet'][$sheetList] }} <a href="{{ route('vehicles.index', request()->except('sheet_list', 'page')) }}" class="text-white ms-1">&times;</a></span>
+                            @endif
                             @if(($status ?? '') === 'Available' && ($purchaseDateFrom ?? null))
                                 <span class="badge badge-neutral">Purchased ≥ {{ date('M d, Y', strtotime($purchaseDateFrom)) }} <a href="{{ route('vehicles.index', request()->except('purchase_date_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
@@ -264,7 +270,7 @@
                         array_push($drop, 'reservation_date_from', 'reservation_date_to', 'reservation_date');
                     }
                     if ($targetStatus !== 'Available') {
-                        array_push($drop, 'purchase_date_from', 'purchase_date_to');
+                        array_push($drop, 'purchase_date_from', 'purchase_date_to', 'sheet_list');
                     }
                     if ($targetStatus !== 'Miscellaneous') {
                         array_push($drop, 'misc_location', 'misc_year', 'misc_month');
@@ -527,6 +533,29 @@
                             </div>
                         @endif
                     </div>
+
+                    @if(($status ?? '') === 'Available' && !empty($sheetListCounts))
+                        @php
+                            $sheetListOptions = [
+                                '' => ['All available', 'all'],
+                                'main' => ['Main list only (hide FASTBREAK)', 'main'],
+                                'fastbreak' => ['FASTBREAK/OTHER only', 'fastbreak'],
+                                'not_in_sheet' => ['Not on the sheet', 'not_in_sheet'],
+                            ];
+                        @endphp
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="small text-muted fw-semibold"><i class="fas fa-table-list me-1"></i>Combined sheet list:</span>
+                            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Combined sheet list">
+                                @foreach($sheetListOptions as $value => [$label, $countKey])
+                                    <a href="{{ route('vehicles.index', array_merge(request()->except('sheet_list', 'page'), $value === '' ? [] : ['sheet_list' => $value])) }}"
+                                       class="btn {{ ($sheetList ?? '') === $value ? 'btn-primary' : 'btn-outline-primary' }}">
+                                        {{ $label }} <span class="badge {{ ($sheetList ?? '') === $value ? 'bg-light text-primary' : 'bg-primary' }} ms-1">{{ number_format($sheetListCounts[$countKey] ?? 0) }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                            <span class="small text-muted">Main list = the sheet's AVAILABLE rows; FASTBREAK/OTHER = the list below them. Set by the Google Sheet sync.</span>
+                        </div>
+                    @endif
 
                     <div class="row g-2 mb-3" id="locationVisibilityCards">
                         @foreach(($locationCounts ?? []) as $loc)

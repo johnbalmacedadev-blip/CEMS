@@ -40,7 +40,7 @@ class AvailableSheetSync
     private const BLANK_ROWS_END_LIST = 5;
 
     /** Bump when the sync rules change so the next check re-applies the sheet once. */
-    private const RULES_VERSION = 2;
+    private const RULES_VERSION = 3;
 
     private const COMBINED_TAB = 'ALL UNITS';
 
@@ -74,7 +74,7 @@ class AvailableSheetSync
         'year', 'make_id', 'model_id', 'make', 'model', 'variant', 'transmission', 'fuel_type',
         'kilometers', 'plate_number', 'colour', 'with_tools', 'with_matting', 'with_spare_tire',
         'purchase_price', 'posted_price', 'sold_price', 'total_costs', 'total_revenue', 'total_profit',
-        'purchased_from', 'purchase_date', 'spare_key', 'status', 'branch_location_id',
+        'purchased_from', 'purchase_date', 'spare_key', 'status', 'branch_location_id', 'sheet_list',
     ];
 
     private const EXPENSE_FIELDS = [
@@ -352,6 +352,15 @@ class AvailableSheetSync
             ->groupBy('branch', 'vehicles.status')->get() as $r) {
             $db[$r->branch][$r->status] = (int) $r->total;
         }
+        // Available stock split by where the sheet lists it (set by the combined sync).
+        $lists = [];
+        foreach (Vehicle::query()->join('branch_locations', 'branch_locations.id', '=', 'vehicles.branch_location_id')
+            ->whereIn('vehicles.status', ['Available', 'Under Maintenance'])
+            ->selectRaw("UPPER(branch_locations.name) as branch, COALESCE(vehicles.sheet_list, '') as list, COUNT(*) as total")
+            ->groupBy('branch', 'list')->get() as $r) {
+            $lists[$r->branch][$r->list] = (int) $r->total;
+        }
+        $haveLists = collect($lists)->flatten()->isNotEmpty() && collect($lists)->contains(fn ($l) => ($l['main'] ?? 0) + ($l['fastbreak'] ?? 0) > 0);
         $released = [];
         if ($start) {
             foreach (DB::table('vehicles')->join('branch_locations', 'branch_locations.id', '=', 'vehicles.branch_location_id')
@@ -375,7 +384,13 @@ class AvailableSheetSync
             $note = '';
             if (preg_match('/^(FLAGSHIP|ANNEX) - (AVAILABLE|RESERVED|RELEASED|FASTBREAK\/OTHER)$/', $r['tab'], $m)) {
                 [$branch, $group] = [$m[1], $m[2]];
-                if ($group === 'AVAILABLE') {
+                if ($group === 'AVAILABLE' && $haveLists) {
+                    $dbCount = $lists[$branch]['main'] ?? 0;
+                    $compare = $r['live'];
+                    $other = array_sum($lists[$branch] ?? []) - $dbCount - ($lists[$branch]['fastbreak'] ?? 0);
+                    $note = 'Database: Available in the main list (FASTBREAK/OTHER below).'
+                        .($other > 0 ? ' '.$other.' more Available in the database are not on the sheet.' : '');
+                } elseif ($group === 'AVAILABLE') {
                     $dbCount = ($db[$branch]['Available'] ?? 0) + ($db[$branch]['Under Maintenance'] ?? 0);
                     $compare = ($r['live'] ?? 0) + ($byTab[$branch.' - FASTBREAK/OTHER'] ?? 0);
                     $note = 'Database Available includes the FASTBREAK/OTHER units.';
@@ -386,6 +401,10 @@ class AvailableSheetSync
                     $dbCount = $released[$branch] ?? 0;
                     $compare = $r['live'];
                     $note = 'Database: released '.$start->format('M j, Y').' to '.($endMonth ?? $start)->copy()->endOfMonth()->format('M j, Y').'.';
+                } elseif ($group === 'FASTBREAK/OTHER' && $haveLists) {
+                    $dbCount = $lists[$branch]['fastbreak'] ?? 0;
+                    $compare = $r['live'];
+                    $note = 'Database: Available in the FASTBREAK/OTHER list.';
                 } elseif ($group === 'FASTBREAK/OTHER') {
                     $note = 'Counted in Available in the database.';
                 }
@@ -990,6 +1009,9 @@ class AvailableSheetSync
 
                     continue;
                 }
+                if ($combined) {
+                    Vehicle::query()->whereKey($vehicle->id)->update(['sheet_list' => 'not_in_sheet']);
+                }
                 $report['missing_from_tab'][] = [
                     'plate' => $vehicle->plate_number,
                     'unit' => trim($vehicle->year.' '.$vehicle->make.' '.$vehicle->model),
@@ -1057,6 +1079,7 @@ class AvailableSheetSync
             'spare_key' => (bool) $row['spare_key'],
             'status' => $row['status'] ?? 'Available',
             'branch_location_id' => $branchId,
+            'sheet_list' => $feed->isCombined() ? $this->sheetList($row) : null,
         ], $row['totals']));
         $this->saveExpense($vehicle, $row);
         $detail = new VehicleStatusDetail(['plate_number' => $vehicle->plate_number]);
@@ -1073,6 +1096,9 @@ class AvailableSheetSync
      */
     private function update(SheetFeed $feed, Vehicle $vehicle, array $row, ?int $branchId): void
     {
+        if ($feed->isCombined()) {
+            $vehicle->sheet_list = $this->sheetList($row);
+        }
         [$makeId, $makeName] = $this->makeFor($row['make'], false);
         if ($makeId && $makeId !== (int) $vehicle->make_id) {
             [$modelId, $modelName] = $this->modelFor($makeId, $row['model'], false);
@@ -1323,6 +1349,12 @@ class AvailableSheetSync
     public function normalizePlate(?string $plate): string
     {
         return preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $plate)) ?? '';
+    }
+
+    /** Which part of the combined sheet lists the unit. */
+    private function sheetList(array $row): string
+    {
+        return ! empty($row['from_old_file']) ? 'old_file' : (! empty($row['other_list']) ? 'fastbreak' : 'main');
     }
 
     /** "SEPTEMBER 2026" -> 2026-09-01; anything else (NOT IN TOTALS, OLD FILE) -> null. */
