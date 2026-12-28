@@ -816,7 +816,7 @@ class VehicleController extends Controller
             })->values();
             $unassignedLocationCount = 0;
         } else {
-            $vehicles = $this->vehiclesIndexBaseQuery($request)->paginate(10)->withQueryString();
+            $vehicles = $this->vehiclesIndexBaseQuery($request)->paginate(self::unitReportPerPage($request))->withQueryString();
             $branches = BranchLocation::ordered()->get();
 
             $summaryParams = $request->all();
@@ -1035,7 +1035,7 @@ class VehicleController extends Controller
             $total = $excelTotal;
         }
 
-        $perPage = 10;
+        $perPage = self::unitReportPerPage($request);
         $page = LengthAwarePaginator::resolveCurrentPage();
         $items = $vehicles->slice(($page - 1) * $perPage, $perPage)->values();
 
@@ -2281,6 +2281,14 @@ class VehicleController extends Controller
      * Combined sheet list filter for the Available tab. With no choice made it shows only the
      * sheet's main list, so the counts match the sheet's AVAILABLE tabs. "all" shows every unit.
      */
+    /** Rows per page on the Unit Report: 10 (default), 30, 50 or 100. */
+    private static function unitReportPerPage(Request $request): int
+    {
+        $n = (int) $request->get('per_page', 10);
+
+        return in_array($n, [10, 30, 50, 100], true) ? $n : 10;
+    }
+
     private static function effectiveSheetList(Request $request): string
     {
         $value = (string) $request->get('sheet_list', '');
