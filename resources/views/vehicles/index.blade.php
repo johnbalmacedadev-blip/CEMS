@@ -783,7 +783,7 @@
                         <div class="table-responsive" id="vehiclesTableWrap">
                             <table class="table table-striped table-hover" id="vehiclesTable">
                                 <thead class="table-dark">
-                                    @php $reservedView = ($status ?? '') === 'Reserved'; $availableView = ($status ?? '') === 'Available' || $reservedView; @endphp
+                                    @php $reservedView = in_array($status ?? '', ['Reserved', 'Released'], true); $availableView = ($status ?? '') === 'Available' || $reservedView; @endphp
                                     <tr>
                                         <th>#</th>
                                         @if($availableView)

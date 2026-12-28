@@ -312,7 +312,7 @@ class VehicleController extends Controller
         if (Schema::hasTable('vehicle_forfeit_details')) {
             $with[] = 'forfeitDetails';
         }
-        if ($status === 'Reserved') {
+        if (in_array($status, ['Reserved', 'Released'], true)) {
             $with[] = 'statusDetail';
         }
         $query = Vehicle::with($with);
