@@ -582,32 +582,6 @@
                                 </div>
                             </div>
                         @endforeach
-                        @if(($status ?? '') === 'Available' && ($excelAvailableTotal ?? 0) > 0)
-                            @php $excelAvailChecked = !empty($includeExcelAvailable); @endphp
-                            <div class="col-sm-6 col-lg-3">
-                                <div class="border rounded px-3 py-2 h-100 position-relative {{ $excelAvailChecked ? '' : 'opacity-50' }}" style="background-color: #e8f5e9; border-color: #66bb6a !important;">
-                                    <div class="form-check position-absolute top-0 end-0 m-2">
-                                        <input class="form-check-input"
-                                               type="checkbox"
-                                               role="switch"
-                                               id="includeExcelAvailableToggle"
-                                               @checked($excelAvailChecked)
-                                               title="Also show units still listed on Excel Available that were recently released or reserved">
-                                        <label class="form-check-label visually-hidden" for="includeExcelAvailableToggle">Include Excel Available released/reserved</label>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between pe-4">
-                                        <div>
-                                            <div class="small text-muted text-uppercase fw-semibold">Excel Available list</div>
-                                            <div class="fs-5 fw-bold text-dark">{{ number_format($excelAvailableTotal) }}</div>
-                                            <div class="small text-muted">
-                                                +{{ number_format($excelAvailableExtraCount ?? 0) }} released/reserved
-                                            </div>
-                                        </div>
-                                        <span class="badge bg-success">Match Excel</span>
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
                         @if(($unassignedLocationCount ?? 0) > 0)
                             @php
                                 $allLocationsEnabled = ($locationVisibility['ids'] ?? null) === null;
@@ -809,7 +783,7 @@
                         <div class="table-responsive" id="vehiclesTableWrap">
                             <table class="table table-striped table-hover" id="vehiclesTable">
                                 <thead class="table-dark">
-                                    @php $availableView = ($status ?? '') === 'Available'; @endphp
+                                    @php $reservedView = ($status ?? '') === 'Reserved'; $availableView = ($status ?? '') === 'Available' || $reservedView; @endphp
                                     <tr>
                                         <th>#</th>
                                         @if($availableView)
@@ -823,6 +797,15 @@
                                         <th>Plate Number</th>
                                         <th>Color</th>
                                         <th>Purchase Date</th>
+                                        @if($reservedView)
+                                        <th>Sale Date</th>
+                                        <th class="text-end">Sales Price</th>
+                                        <th class="text-end">Reservation Amount</th>
+                                        <th>Sales Person</th>
+                                        <th>Cash / Financing</th>
+                                        <th>Sale Origin</th>
+                                        <th>Release Date</th>
+                                        @endif
                                         @else
                                         <th>Location</th>
                                         <th>Vehicle</th>
@@ -937,6 +920,19 @@
                                         <td>{{ $vehicle->colour }}</td>
                                         @if($availableView)
                                         <td>{{ $vehicle->purchase_date ? $vehicle->purchase_date->format('M d, Y') : '—' }}</td>
+                                        @if($reservedView)
+                                        @php
+                                            $sd = $vehicle->relationLoaded('statusDetail') ? $vehicle->statusDetail : null;
+                                            $money = fn ($v) => ($v !== null && $v !== '' && (float) $v != 0) ? '₱' . number_format((float) $v, 2) : '—';
+                                        @endphp
+                                        <td>{{ $sd && $sd->sale_date ? $sd->sale_date->format('M d, Y') : '—' }}</td>
+                                        <td class="text-end">{{ $money($sd->sales_price ?? null) }}</td>
+                                        <td class="text-end">{{ $money($sd->sale_reservation_amount ?? null) }}</td>
+                                        <td>{{ ($sd->sales_person_reserved ?? null) ?: (($sd->sales_person_release ?? null) ?: '—') }}</td>
+                                        <td>{{ ($sd->cash_financing ?? null) ?: '—' }}@if($sd && $sd->financing_company)<small class="text-muted d-block">{{ $sd->financing_company }}</small>@endif</td>
+                                        <td>{{ ($sd->sale_origin ?? null) ?: '—' }}</td>
+                                        <td>{{ $sd && $sd->release_date ? $sd->release_date->format('M d, Y') : '—' }}</td>
+                                        @endif
                                         @else
                                         @canViewPurchasePrice
                                         <td>
@@ -986,20 +982,16 @@
                                                         class="btn btn-sm btn-outline-primary vehicle-quick-view-btn"
                                                         title="View Details"
                                                         aria-label="View Details"
-                                                        data-url="{{ route('vehicles.quick-view', $vehicle) }}">
+                                                        data-url="{{ route('vehicles.quick-view', $vehicle) }}"
+                                                        @canPage('vehicles', 'update')
+                                                        @if(in_array($status, ['Available', 'Released', 'Forfeited'], true) && $vehicle->isArchiveable())
+                                                        data-archive-url="{{ route('vehicles.archive', $vehicle) }}"
+                                                        data-archive-label="{{ $vehicle->year }} {{ $vehicle->make }} {{ $vehicle->model }} ({{ $vehicle->plate_number }})"
+                                                        @endif
+                                                        @endcanPage
+                                                        >
                                                     <i class="fas fa-eye"></i>
                                                 </button>
-                                                @canPage('vehicles', 'update')
-                                                @if(in_array($status, ['Available', 'Released', 'Forfeited'], true) && $vehicle->isArchiveable())
-                                                <form action="{{ route('vehicles.archive', $vehicle) }}" method="POST" class="d-inline archive-vehicle-form">
-                                                    @csrf
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1 archive-vehicle-btn" title="Archive this unit" aria-label="Archive this unit"
-                                                            data-label="{{ $vehicle->year }} {{ $vehicle->make }} {{ $vehicle->model }} ({{ $vehicle->plate_number }})">
-                                                        <i class="fas fa-archive"></i>
-                                                    </button>
-                                                </form>
-                                                @endif
-                                                @endcanPage
                                                 @else
                                                 <span class="text-muted small">Not in database</span>
                                                 @endif
@@ -1451,7 +1443,12 @@
                 <div id="vehicleQuickViewFields" class="vehicle-quick-view-grid d-none"></div>
             </div>
             <div class="modal-footer justify-content-between">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <div>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-outline-danger ms-2 d-none" id="vehicleQuickViewArchiveBtn">
+                        <i class="fas fa-archive me-1"></i>Archive this unit
+                    </button>
+                </div>
                 <a href="#" id="vehicleQuickViewDetailsBtn" class="btn btn-primary disabled" aria-disabled="true">
                     <i class="fas fa-external-link-alt me-1"></i>View Car Details
                 </a>
@@ -1657,6 +1654,24 @@
         const errorEl = document.getElementById('vehicleQuickViewError');
         const fieldsEl = document.getElementById('vehicleQuickViewFields');
         const detailsBtn = document.getElementById('vehicleQuickViewDetailsBtn');
+        const archiveBtn = document.getElementById('vehicleQuickViewArchiveBtn');
+
+        function setArchiveTarget(url, label) {
+            if (!archiveBtn) return;
+            archiveBtn.dataset.url = url || '';
+            archiveBtn.dataset.label = label || '';
+            archiveBtn.classList.toggle('d-none', !url);
+        }
+
+        if (archiveBtn) {
+            archiveBtn.addEventListener('click', function () {
+                const url = archiveBtn.dataset.url;
+                if (!url || typeof confirmAndArchive !== 'function') return;
+                const modal = getModal();
+                if (modal) modal.hide();
+                confirmAndArchive(url, archiveBtn.dataset.label || 'this vehicle');
+            });
+        }
 
         function getModal() {
             if (typeof bootstrap === 'undefined' || !bootstrap.Modal) return null;
@@ -1759,6 +1774,7 @@
             const url = btn.getAttribute('data-url');
             if (!url) return;
             openQuickView(url);
+            setArchiveTarget(btn.getAttribute('data-archive-url'), btn.getAttribute('data-archive-label'));
         });
     })();
 

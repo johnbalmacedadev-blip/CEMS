@@ -312,6 +312,9 @@ class VehicleController extends Controller
         if (Schema::hasTable('vehicle_forfeit_details')) {
             $with[] = 'forfeitDetails';
         }
+        if ($status === 'Reserved') {
+            $with[] = 'statusDetail';
+        }
         $query = Vehicle::with($with);
 
         $includeExcelAvailable = $status === 'Available' && $request->boolean('include_excel_available');
