@@ -130,6 +130,7 @@ Route::get('/logout', [LoginController::class, 'logout']);
 Route::middleware('auth')->prefix('api/chat')->group(function () {
     Route::get('/sync', [App\Http\Controllers\ChatController::class, 'sync'])->name('chat.sync');
     Route::post('/messages', [App\Http\Controllers\ChatController::class, 'store'])->name('chat.store');
+    Route::delete('/messages/{message}', [App\Http\Controllers\ChatController::class, 'destroy'])->name('chat.destroy');
     Route::post('/heartbeat', [App\Http\Controllers\ChatController::class, 'heartbeat'])->name('chat.heartbeat');
 });
 

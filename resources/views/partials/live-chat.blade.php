@@ -366,6 +366,17 @@
         bottom: 68px;
     }
 }
+.live-chat-msg-delete {
+    background: none;
+    border: 0;
+    padding: 0 0 0 6px;
+    color: inherit;
+    opacity: .55;
+    cursor: pointer;
+    font-size: .75rem;
+}
+.live-chat-msg-delete:hover { opacity: 1; color: #dc3545; }
+.live-chat-msg.is-deleting { opacity: .4; pointer-events: none; }
 </style>
 
 <script>
@@ -388,6 +399,7 @@
 
     const syncUrl = @json(route('chat.sync'));
     const storeUrl = @json(route('chat.store'));
+    const destroyUrlTemplate = @json(route('chat.destroy', ['message' => '__ID__']));
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     let lastMessageId = 0;
@@ -474,7 +486,9 @@
         let inner = '';
         inner += '<div class="live-chat-msg-avatar">' + escHtml(msg.user_initials) + '</div>';
         inner += '<div class="live-chat-msg-bubble">';
-        inner += '<div class="live-chat-msg-meta">' + escHtml(msg.user_name) + ' · ' + escHtml(msg.created_label || '') + '</div>';
+        inner += '<div class="live-chat-msg-meta">' + escHtml(msg.user_name) + ' · ' + escHtml(msg.created_label || '') +
+            (own ? '<button type="button" class="live-chat-msg-delete" data-id="' + msg.id + '" title="Delete this message" aria-label="Delete this message"><i class="fas fa-trash-alt"></i></button>' : '') +
+            '</div>';
 
         if (msg.body) {
             inner += '<div class="live-chat-msg-body">' + escHtml(msg.body) + '</div>';
@@ -496,6 +510,34 @@
         wrap.innerHTML = inner;
         messagesEl.appendChild(wrap);
     }
+
+    function removeMessage(id) {
+        const el = messagesEl.querySelector('.live-chat-msg[data-id="' + id + '"]');
+        if (el) el.remove();
+        renderedIds.delete(id);
+        if (emptyEl && !messagesEl.querySelector('.live-chat-msg')) emptyEl.style.display = '';
+    }
+
+    messagesEl.addEventListener('click', async function (e) {
+        const btn = e.target.closest('.live-chat-msg-delete');
+        if (!btn) return;
+        const id = parseInt(btn.dataset.id, 10);
+        if (!id || !confirm('Delete this message? It will be removed for everyone.')) return;
+        const row = btn.closest('.live-chat-msg');
+        if (row) row.classList.add('is-deleting');
+        try {
+            const res = await fetch(destroyUrlTemplate.replace('__ID__', id), {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok && res.status !== 404) throw new Error(data.message || 'Could not delete the message.');
+            removeMessage(id);
+        } catch (err) {
+            if (row) row.classList.remove('is-deleting');
+            alert(err.message || 'Could not delete the message.');
+        }
+    });
 
     function showUnreadBadge() {
         if (unreadCount <= 0) {
@@ -549,6 +591,8 @@
             if (data.latest_id && data.latest_id > lastMessageId) {
                 lastMessageId = data.latest_id;
             }
+
+            (data.deleted_ids || []).forEach(id => { if (renderedIds.has(id)) removeMessage(id); });
 
             renderOnline(data.online_users || []);
 

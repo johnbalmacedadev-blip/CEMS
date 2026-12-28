@@ -52,6 +52,7 @@ class ChatController extends Controller
             'messages' => $messages,
             'online_users' => $this->onlineUsers(),
             'latest_id' => ChatMessage::max('id') ?? 0,
+            'deleted_ids' => array_values(array_map('intval', array_keys(Cache::get('chat_deleted_ids', [])))),
             'current_user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -116,6 +117,38 @@ class ChatController extends Controller
         return response()->json([
             'message' => $message->toChatArray(),
         ], 201);
+    }
+
+    /**
+     * Delete a chat message
+     *
+     * Delete one of your own messages (and its attachment). Other people's messages can't be deleted.
+     *
+     * @group Live Team Chat
+     * @authenticated
+     *
+     * @response 200 {"deleted":true,"id":1}
+     * @response 403 {"message":"You can only delete your own messages."}
+     */
+    public function destroy(ChatMessage $message)
+    {
+        if ((int) $message->user_id !== (int) Auth::id()) {
+            return response()->json(['message' => 'You can only delete your own messages.'], 403);
+        }
+
+        if ($message->attachment_path) {
+            Storage::disk('public')->delete($message->attachment_path);
+        }
+        $id = (int) $message->id;
+        $message->delete();
+
+        // Tell other open chats to remove it on their next poll.
+        $deleted = Cache::get('chat_deleted_ids', []);
+        $deleted[$id] = now()->timestamp;
+        arsort($deleted);
+        Cache::put('chat_deleted_ids', array_slice($deleted, 0, 500, true), now()->addDays(2));
+
+        return response()->json(['deleted' => true, 'id' => $id]);
     }
 
     /**
