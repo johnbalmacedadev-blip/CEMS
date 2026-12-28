@@ -808,7 +808,9 @@
                                         <th>Sales Person</th>
                                         <th>Cash / Financing</th>
                                         <th>Sale Origin</th>
+                                        @if(($status ?? '') === 'Released')
                                         <th>Release Date</th>
+                                        @endif
                                         @endif
                                         @else
                                         <th>Location</th>
@@ -935,7 +937,9 @@
                                         <td>{{ ($sd->sales_person_reserved ?? null) ?: (($sd->sales_person_release ?? null) ?: '—') }}</td>
                                         <td>{{ ($sd->cash_financing ?? null) ?: '—' }}@if($sd && $sd->financing_company)<small class="text-muted d-block">{{ $sd->financing_company }}</small>@endif</td>
                                         <td>{{ ($sd->sale_origin ?? null) ?: '—' }}</td>
+                                        @if(($status ?? '') === 'Released')
                                         <td>{{ $sd && $sd->release_date ? $sd->release_date->format('M d, Y') : '—' }}</td>
+                                        @endif
                                         @endif
                                         @else
                                         @canViewPurchasePrice
