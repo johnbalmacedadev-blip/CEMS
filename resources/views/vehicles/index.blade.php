@@ -77,7 +77,7 @@
                         <div id="vehicleFiltersCollapse" class="accordion-collapse collapse" data-bs-parent="#vehicleFiltersAccordion">
                             <div class="accordion-body pt-0">
                                 <form method="GET" action="{{ route('vehicles.index') }}" class="row g-3">
-                                    @if(in_array((int) request('per_page'), [30, 50, 100], true))
+                                    @if(in_array((int) request('per_page'), [10, 30, 50], true))
                                         <input type="hidden" name="per_page" value="{{ (int) request('per_page') }}">
                                     @endif
                         <div class="col-lg-4 col-md-6">
@@ -1128,12 +1128,12 @@
                         @endforeach
                         
                         <!-- Pagination -->
-                        @php $perPageNow = in_array((int) request('per_page'), [10, 30, 50, 100], true) ? (int) request('per_page') : 10; @endphp
+                        @php $perPageNow = in_array((int) request('per_page'), [10, 30, 50, 150], true) ? (int) request('per_page') : 150; @endphp
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
                             <div class="d-flex align-items-center gap-2 small text-muted">
                                 <label for="unitReportPerPage" class="mb-0">Show</label>
                                 <select id="unitReportPerPage" class="form-select form-select-sm" style="width: auto;">
-                                    @foreach([10, 30, 50, 100] as $n)
+                                    @foreach([10, 30, 50, 150] as $n)
                                         <option value="{{ $n }}" @selected($perPageNow === $n)>{{ $n }}</option>
                                     @endforeach
                                 </select>
@@ -1150,7 +1150,7 @@
                             document.getElementById('unitReportPerPage')?.addEventListener('change', function () {
                                 const params = new URLSearchParams(window.location.search);
                                 params.delete('page');
-                                if (this.value === '10') { params.delete('per_page'); } else { params.set('per_page', this.value); }
+                                if (this.value === '150') { params.delete('per_page'); } else { params.set('per_page', this.value); }
                                 window.location.href = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
                             });
                         </script>

@@ -2281,12 +2281,12 @@ class VehicleController extends Controller
      * Combined sheet list filter for the Available tab. With no choice made it shows only the
      * sheet's main list, so the counts match the sheet's AVAILABLE tabs. "all" shows every unit.
      */
-    /** Rows per page on the Unit Report: 10 (default), 30, 50 or 100. */
+    /** Rows per page on the Unit Report: 10, 30, 50 or 150 (default). */
     private static function unitReportPerPage(Request $request): int
     {
-        $n = (int) $request->get('per_page', 10);
+        $n = (int) $request->get('per_page', 150);
 
-        return in_array($n, [10, 30, 50, 100], true) ? $n : 10;
+        return in_array($n, [10, 30, 50, 150], true) ? $n : 150;
     }
 
     private static function effectiveSheetList(Request $request): string
