@@ -47,6 +47,22 @@
                 </div>
             @endif
 
+            @php
+                $sortKey = (string) request('sort', '');
+                $sortDir = strtolower((string) request('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+                $sortTh = function (string $key, string $label, string $class = '') use ($sortKey, $sortDir) {
+                    $active = $sortKey === $key;
+                    $next = $active && $sortDir === 'asc' ? 'desc' : 'asc';
+                    $url = route('vehicles.index', array_merge(request()->except('page', 'sort', 'dir'), ['sort' => $key, 'dir' => $next]));
+                    $icon = $active ? ($sortDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort';
+                    $title = 'Sort by ' . $label . ($active && $sortDir === 'asc' ? ' (Z–A / high–low)' : ' (A–Z / low–high)');
+
+                    return new \Illuminate\Support\HtmlString(
+                        '<th class="' . e($class) . '"><a href="' . e($url) . '" class="sort-th-link' . ($active ? ' is-active' : '') . '" title="' . e($title) . '">'
+                        . e($label) . ' <i class="fas ' . $icon . '"></i></a></th>'
+                    );
+                };
+            @endphp
             <!-- Search & filters -->
             @if(($status ?? '') !== 'Miscellaneous')
             @php
@@ -77,6 +93,10 @@
                         <div id="vehicleFiltersCollapse" class="accordion-collapse collapse" data-bs-parent="#vehicleFiltersAccordion">
                             <div class="accordion-body pt-0">
                                 <form method="GET" action="{{ route('vehicles.index') }}" class="row g-3">
+                                    @if(in_array((string) request('sort'), \App\Http\Controllers\VehicleController::UNIT_REPORT_SORTS, true))
+                                        <input type="hidden" name="sort" value="{{ request('sort') }}">
+                                        <input type="hidden" name="dir" value="{{ request('dir') === 'desc' ? 'desc' : 'asc' }}">
+                                    @endif
                                     @if(in_array((int) request('per_page'), [10, 30, 50], true))
                                         <input type="hidden" name="per_page" value="{{ (int) request('per_page') }}">
                                     @endif
@@ -408,10 +428,10 @@
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="table-light">
                                         <tr>
-                                            <th style="width: 160px;">Transaction Date</th>
-                                            <th style="width: 140px;">Location</th>
-                                            <th>Description</th>
-                                            <th class="text-end" style="width: 160px;">Amount</th>
+                                            {!! str_replace('<th class="">', '<th style="width: 160px;">', $sortTh('transaction_date', 'Transaction Date')) !!}
+                                            {!! str_replace('<th class="">', '<th style="width: 140px;">', $sortTh('location', 'Location')) !!}
+                                            {{ $sortTh('description', 'Description') }}
+                                            {{ $sortTh('amount', 'Amount', 'text-end') }}
                                             <th class="text-end" style="width: 100px;">Actions</th>
                                         </tr>
                                     </thead>
@@ -794,40 +814,40 @@
                                     <tr>
                                         <th>#</th>
                                         @if($availableView)
-                                        <th>Year</th>
-                                        <th>Make</th>
-                                        <th>Model</th>
-                                        <th>Variant</th>
-                                        <th>Transmission</th>
-                                        <th>Fuel Type</th>
-                                        <th class="text-end">Kilometers</th>
-                                        <th>Plate Number</th>
-                                        <th>Color</th>
-                                        <th>Purchase Date</th>
+                                        {{ $sortTh('year', 'Year') }}
+                                        {{ $sortTh('make', 'Make') }}
+                                        {{ $sortTh('model', 'Model') }}
+                                        {{ $sortTh('variant', 'Variant') }}
+                                        {{ $sortTh('transmission', 'Transmission') }}
+                                        {{ $sortTh('fuel_type', 'Fuel Type') }}
+                                        {{ $sortTh('kilometers', 'Kilometers', 'text-end') }}
+                                        {{ $sortTh('plate_number', 'Plate Number') }}
+                                        {{ $sortTh('colour', 'Color') }}
+                                        {{ $sortTh('purchase_date', 'Purchase Date') }}
                                         @if($reservedView)
-                                        <th>Sale Date</th>
-                                        <th class="text-end">Sales Price</th>
-                                        <th class="text-end">Reservation Amount</th>
-                                        <th>Sales Person</th>
-                                        <th>Cash / Financing</th>
-                                        <th>Sale Origin</th>
+                                        {{ $sortTh('sale_date', 'Sale Date') }}
+                                        {{ $sortTh('sales_price', 'Sales Price', 'text-end') }}
+                                        {{ $sortTh('sale_reservation_amount', 'Reservation Amount', 'text-end') }}
+                                        {{ $sortTh('sales_person', 'Sales Person') }}
+                                        {{ $sortTh('cash_financing', 'Cash / Financing') }}
+                                        {{ $sortTh('sale_origin', 'Sale Origin') }}
                                         @if(($status ?? '') === 'Released')
-                                        <th>Release Date</th>
+                                        {{ $sortTh('release_date', 'Release Date') }}
                                         @endif
                                         @endif
                                         @else
-                                        <th>Location</th>
-                                        <th>Vehicle</th>
-                                        <th>Year</th>
-                                        <th>Make</th>
-                                        <th>Model</th>
-                                        <th>Plate Number</th>
-                                        <th>Colour</th>
+                                        {{ $sortTh('location', 'Location') }}
+                                        {{ $sortTh('vehicle', 'Vehicle') }}
+                                        {{ $sortTh('year', 'Year') }}
+                                        {{ $sortTh('make', 'Make') }}
+                                        {{ $sortTh('model', 'Model') }}
+                                        {{ $sortTh('plate_number', 'Plate Number') }}
+                                        {{ $sortTh('colour', 'Colour') }}
                                         @canViewPurchasePrice
-                                        <th>Purchase Price</th>
+                                        {{ $sortTh('purchase_price', 'Purchase Price') }}
                                         @endcanViewPurchasePrice
                                         @endif
-                                        <th>Status</th>
+                                        {{ $sortTh('status', 'Status') }}
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -1522,6 +1542,10 @@
 </div>
 
 <style>
+.sort-th-link { color: inherit; text-decoration: none; white-space: nowrap; }
+.sort-th-link:hover { text-decoration: underline; color: inherit; }
+.sort-th-link .fa-sort { opacity: .35; }
+.sort-th-link.is-active .fas { opacity: 1; }
 .stat-card {
     border: 1px solid #dee2e6;
 }

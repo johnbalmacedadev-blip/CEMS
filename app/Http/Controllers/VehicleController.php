@@ -430,7 +430,94 @@ class VehicleController extends Controller
             }
         }
 
-        return $query->orderBy('created_at', 'desc');
+        return $this->applyUnitReportSort($query, $request);
+    }
+
+    /** Column sorting on the Unit Report tables: ?sort=<column>&dir=asc|desc. */
+    public const UNIT_REPORT_SORTS = [
+        'year', 'make', 'model', 'variant', 'transmission', 'fuel_type', 'kilometers', 'plate_number', 'colour',
+        'purchase_date', 'purchase_price', 'status', 'location', 'vehicle',
+        'sale_date', 'sales_price', 'sale_reservation_amount', 'sales_person', 'cash_financing', 'sale_origin', 'release_date',
+    ];
+
+    private const UNIT_REPORT_DETAIL_SORTS = [
+        'sale_date' => 'sale_date', 'sales_price' => 'sales_price', 'sale_reservation_amount' => 'sale_reservation_amount',
+        'sales_person' => 'sales_person_reserved', 'cash_financing' => 'cash_financing', 'sale_origin' => 'sale_origin',
+        'release_date' => 'release_date',
+    ];
+
+    /** @return array{0:string,1:string}|null */
+    private static function unitReportSort(Request $request): ?array
+    {
+        $sort = (string) $request->get('sort', '');
+        if (! in_array($sort, self::UNIT_REPORT_SORTS, true)) {
+            return null;
+        }
+
+        return [$sort, strtolower((string) $request->get('dir', 'asc')) === 'desc' ? 'desc' : 'asc'];
+    }
+
+    private function applyUnitReportSort(Builder $query, Request $request): Builder
+    {
+        $sort = self::unitReportSort($request);
+        if ($sort === null) {
+            return $query->orderBy('created_at', 'desc');
+        }
+        [$key, $dir] = $sort;
+
+        if ($key === 'location') {
+            $query->orderBy(
+                BranchLocation::select('name')->whereColumn('branch_locations.id', 'vehicles.branch_location_id')->limit(1),
+                $dir
+            );
+        } elseif ($key === 'vehicle') {
+            $query->orderBy('vehicles.year', $dir)->orderBy('vehicles.make', $dir)->orderBy('vehicles.model', $dir);
+        } elseif (isset(self::UNIT_REPORT_DETAIL_SORTS[$key])) {
+            if (! Schema::hasTable('vehicle_status_details')) {
+                return $query->orderBy('created_at', 'desc');
+            }
+            $query->orderBy(
+                \App\Models\VehicleStatusDetail::select(self::UNIT_REPORT_DETAIL_SORTS[$key])
+                    ->whereColumn('vehicle_status_details.plate_number', 'vehicles.plate_number')
+                    ->limit(1),
+                $dir
+            );
+        } else {
+            $query->orderBy('vehicles.'.$key, $dir);
+        }
+
+        return $query->orderBy('vehicles.id', 'desc');
+    }
+
+    /** Same sorting for lists built in memory (Excel-aligned Released view). */
+    private static function sortUnitReportCollection(\Illuminate\Support\Collection $items, Request $request): \Illuminate\Support\Collection
+    {
+        $sort = self::unitReportSort($request);
+        if ($sort === null) {
+            return $items;
+        }
+        [$key, $dir] = $sort;
+        $value = function ($v) use ($key) {
+            if ($key === 'location') {
+                return strtolower((string) ($v->excel_period_branch ?? optional($v->branchLocation)->name ?? ''));
+            }
+            if ($key === 'vehicle') {
+                return sprintf('%04d %s %s', (int) $v->year, strtolower((string) $v->make), strtolower((string) $v->model));
+            }
+            if (isset(self::UNIT_REPORT_DETAIL_SORTS[$key])) {
+                $sd = $v->relationLoaded('statusDetail') ? $v->statusDetail : null;
+                $raw = $sd ? $sd->getAttribute(self::UNIT_REPORT_DETAIL_SORTS[$key]) : null;
+            } else {
+                $raw = $v->getAttribute($key);
+            }
+            if ($raw instanceof \DateTimeInterface) {
+                return $raw->format('Y-m-d');
+            }
+
+            return is_numeric($raw) ? (float) $raw : strtolower((string) $raw);
+        };
+
+        return $items->sortBy($value, SORT_REGULAR, $dir === 'desc')->values();
     }
 
     /**
@@ -690,9 +777,12 @@ class VehicleController extends Controller
         $branchLocationId = $request->get('branch_location_id');
 
         if ($status === 'Miscellaneous') {
-            $miscQuery = MiscellaneousTransaction::query()
-                ->orderByDesc('transaction_date')
-                ->orderByDesc('id');
+            $miscQuery = MiscellaneousTransaction::query();
+            $miscSort = (string) $request->get('sort', '');
+            if (in_array($miscSort, ['transaction_date', 'location', 'description', 'amount'], true)) {
+                $miscQuery->orderBy($miscSort, strtolower((string) $request->get('dir', 'asc')) === 'desc' ? 'desc' : 'asc');
+            }
+            $miscQuery->orderByDesc('transaction_date')->orderByDesc('id');
 
             if ($search) {
                 $miscQuery->where(function ($q) use ($search) {
@@ -1012,7 +1102,7 @@ class VehicleController extends Controller
             $ordered->push($vehicle);
         }
 
-        $vehicles = $ordered->values();
+        $vehicles = self::sortUnitReportCollection($ordered->values(), $request);
 
         // Excel unique count is the source of truth for this filtered period.
         // If extra filters remove some rows, use the filtered matched count instead.
