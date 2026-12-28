@@ -72,13 +72,15 @@
                         <thead class="table-light">
                             <tr>
                                 <th style="width:3rem;">#</th>
-                                <th>Make / Model</th>
-                                <th>Plate</th>
-                                <th>Variant</th>
-                                <th>Trans.</th>
-                                <th>Fuel</th>
                                 <th>Year</th>
-                                <th class="text-end">Mileage</th>
+                                <th>Make</th>
+                                <th>Model</th>
+                                <th>Variant</th>
+                                <th>Transmission</th>
+                                <th>Fuel Type</th>
+                                <th class="text-end">Kilometers</th>
+                                <th>Plate Number</th>
+                                <th>Color</th>
                                 <th class="text-end">Price</th>
                                 <th class="text-center" style="width:9rem;">Actions</th>
                             </tr>
@@ -109,8 +111,20 @@
                                     ];
                                 @endphp
                                 <tr>
+                                    @php
+                                        $mmParts = preg_split('/\s+/', trim((string) $unit->make_model), 2);
+                                        $mlMake = ($unit->vehicle && $unit->vehicle->make) ? $unit->vehicle->make : ($mmParts[0] ?? '');
+                                        $mlModel = ($unit->vehicle && $unit->vehicle->model) ? $unit->vehicle->model : ($mmParts[1] ?? '');
+                                        $mlColour = $unit->vehicle->colour ?? null;
+                                    @endphp
                                     <td class="text-muted">{{ $unit->list_number ?? '—' }}</td>
-                                    <td><strong>{{ $unit->make_model }}</strong></td>
+                                    <td>{{ $unit->year ?: '—' }}</td>
+                                    <td><strong>{{ $mlMake ?: '—' }}</strong></td>
+                                    <td>{{ $mlModel ?: '—' }}</td>
+                                    <td class="small">{{ Str::limit($unit->variant, 36) ?: '—' }}</td>
+                                    <td>{{ $unit->transmission ?: '—' }}</td>
+                                    <td>{{ $unit->fuel_type ?: '—' }}</td>
+                                    <td class="text-end text-nowrap">{{ $unit->mileage !== null ? number_format($unit->mileage) : '—' }}</td>
                                     <td class="text-nowrap">
                                         @if($unit->vehicle_id && $unit->vehicle)
                                             <a href="{{ route('vehicles.show', $unit->vehicle) }}" class="fw-semibold text-decoration-none" title="Open vehicle profile">
@@ -123,11 +137,7 @@
                                             —
                                         @endif
                                     </td>
-                                    <td class="small">{{ Str::limit($unit->variant, 36) ?: '—' }}</td>
-                                    <td>{{ $unit->transmission ?: '—' }}</td>
-                                    <td>{{ $unit->fuel_type ?: '—' }}</td>
-                                    <td>{{ $unit->year ?: '—' }}</td>
-                                    <td class="text-end text-nowrap">{{ $unit->mileage !== null ? number_format($unit->mileage) : '—' }}</td>
+                                    <td class="small">{{ $mlColour ?: '—' }}</td>
                                     <td class="text-end text-nowrap fw-semibold">{{ $unit->price !== null ? '₱'.number_format($unit->price, 0) : '—' }}</td>
                                     <td class="text-center text-nowrap">
                                         <button type="button"
