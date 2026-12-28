@@ -809,8 +809,21 @@
                         <div class="table-responsive" id="vehiclesTableWrap">
                             <table class="table table-striped table-hover" id="vehiclesTable">
                                 <thead class="table-dark">
+                                    @php $availableView = ($status ?? '') === 'Available'; @endphp
                                     <tr>
                                         <th>#</th>
+                                        @if($availableView)
+                                        <th>Year</th>
+                                        <th>Make</th>
+                                        <th>Model</th>
+                                        <th>Variant</th>
+                                        <th>Transmission</th>
+                                        <th>Fuel Type</th>
+                                        <th class="text-end">Kilometers</th>
+                                        <th>Plate Number</th>
+                                        <th>Color</th>
+                                        <th>Purchase Date</th>
+                                        @else
                                         <th>Location</th>
                                         <th>Vehicle</th>
                                         <th>Year</th>
@@ -821,6 +834,7 @@
                                         @canViewPurchasePrice
                                         <th>Purchase Price</th>
                                         @endcanViewPurchasePrice
+                                        @endif
                                         <th>Status</th>
                                         <th>Actions</th>
                                     </tr>
@@ -829,6 +843,15 @@
                                     @foreach($vehicles as $vehicle)
                                     <tr data-vehicle-id="{{ $vehicle->id }}">
                                         <td>{{ ($vehicles->currentPage() - 1) * $vehicles->perPage() + $loop->iteration }}</td>
+                                        @if($availableView)
+                                        <td>{{ $vehicle->year }}</td>
+                                        <td>{{ $vehicle->make }}</td>
+                                        <td>{{ $vehicle->model }}</td>
+                                        <td>{{ $vehicle->variant ?: '—' }}</td>
+                                        <td>{{ $vehicle->transmission ?: '—' }}</td>
+                                        <td>{{ $vehicle->fuel_type ?: '—' }}</td>
+                                        <td class="text-end">{{ $vehicle->kilometers !== null && $vehicle->kilometers !== '' ? number_format((float) $vehicle->kilometers) : '—' }}</td>
+                                        @else
                                         <td>
                                             @if(!empty($vehicle->excel_period_branch))
                                                 @include('partials.showroom-badge', ['name' => $vehicle->excel_period_branch])
@@ -857,6 +880,7 @@
                                         <td>{{ $vehicle->year }}</td>
                                         <td>{{ $vehicle->make }}</td>
                                         <td>{{ $vehicle->model }}</td>
+                                        @endif
                                         <td>
                                             @php
                                                 $plateIssues = $vehicle->getAttribute('excel_release_issues') ?? [];
@@ -911,6 +935,9 @@
                                             @endif
                                         </td>
                                         <td>{{ $vehicle->colour }}</td>
+                                        @if($availableView)
+                                        <td>{{ $vehicle->purchase_date ? $vehicle->purchase_date->format('M d, Y') : '—' }}</td>
+                                        @else
                                         @canViewPurchasePrice
                                         <td>
                                             <button type="button"
@@ -926,6 +953,7 @@
                                             </button>
                                         </td>
                                         @endcanViewPurchasePrice
+                                        @endif
                                         <td>
                                             @if(!empty($vehicle->getAttribute('excel_only')))
                                                 <span class="badge bg-warning text-dark">Excel only</span>
