@@ -305,7 +305,7 @@ class VehicleController extends Controller
         $releaseDateTo = $request->get('release_date_to');
         $purchaseDateFrom = $request->get('purchase_date_from');
         $purchaseDateTo = $request->get('purchase_date_to');
-        $sheetList = (string) $request->get('sheet_list', '');
+        $sheetList = self::effectiveSheetList($request);
         $branchLocationId = $request->get('branch_location_id');
 
         $with = ['make', 'vehicleModel', 'primaryImage', 'branchLocation'];
@@ -408,7 +408,7 @@ class VehicleController extends Controller
         }
 
         // Available tab: which part of the combined sheet lists the unit (main list, FASTBREAK/OTHER, not on the sheet).
-        $sheetList = (string) $request->get('sheet_list', '');
+        $sheetList = self::effectiveSheetList($request);
         if ($status === 'Available' && in_array($sheetList, ['main', 'fastbreak', 'not_in_sheet'], true)) {
             if ($sheetList === 'not_in_sheet') {
                 $query->where(fn ($q) => $q->whereNull('sheet_list')->orWhereIn('sheet_list', ['not_in_sheet', 'old_file']));
@@ -683,7 +683,7 @@ class VehicleController extends Controller
         $releaseDateTo = $request->get('release_date_to');
         $purchaseDateFrom = $request->get('purchase_date_from');
         $purchaseDateTo = $request->get('purchase_date_to');
-        $sheetList = (string) $request->get('sheet_list', '');
+        $sheetList = self::effectiveSheetList($request);
         $branchLocationId = $request->get('branch_location_id');
 
         if ($status === 'Miscellaneous') {
@@ -2209,5 +2209,27 @@ class VehicleController extends Controller
             'message' => 'Sold price deleted successfully!',
             'vehicle' => $vehicle->fresh()
         ]);
+    }
+
+    /**
+     * Combined sheet list filter for the Available tab. With no choice made it shows only the
+     * sheet's main list, so the counts match the sheet's AVAILABLE tabs. "all" shows every unit.
+     */
+    private static function effectiveSheetList(Request $request): string
+    {
+        $value = (string) $request->get('sheet_list', '');
+        if ($value === 'all') {
+            return '';
+        }
+        if (in_array($value, ['main', 'fastbreak', 'not_in_sheet'], true)) {
+            return $value;
+        }
+        static $hasSheetLists = null;
+        if ($hasSheetLists === null) {
+            $hasSheetLists = Schema::hasColumn('vehicles', 'sheet_list')
+                && \App\Models\Vehicle::whereNotNull('sheet_list')->exists();
+        }
+
+        return $hasSheetLists ? 'main' : '';
     }
 }

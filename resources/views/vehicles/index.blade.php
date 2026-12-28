@@ -161,8 +161,8 @@
                             <label class="form-label small mb-0">Combined sheet list</label>
                             @php $sl = ($status ?? '') === 'Available' ? ($sheetList ?? '') : ''; @endphp
                             <select class="form-select" name="sheet_list" id="sheet_list">
-                                <option value="" @selected($sl === '')>All available</option>
-                                <option value="main" @selected($sl === 'main')>Main list only (hide FASTBREAK)</option>
+                                <option value="main" @selected($sl === 'main')>Main list only (same as the sheet)</option>
+                                <option value="all" @selected($sl === '')>All available (include FASTBREAK)</option>
                                 <option value="fastbreak" @selected($sl === 'fastbreak')>FASTBREAK/OTHER only</option>
                                 <option value="not_in_sheet" @selected($sl === 'not_in_sheet')>Not on the sheet</option>
                             </select>
@@ -246,7 +246,7 @@
                                 <span class="badge badge-neutral">Purchased ≤ {{ date('M d, Y', strtotime($purchaseDateTo)) }} <a href="{{ route('vehicles.index', request()->except('purchase_date_to', 'page')) }}" class="text-white ms-1">&times;</a></span>
                             @endif
                             @if(($status ?? '') === 'Available' && in_array($sheetList ?? '', ['main', 'fastbreak', 'not_in_sheet'], true))
-                                <span class="badge badge-neutral">{{ ['main' => 'Main list only', 'fastbreak' => 'FASTBREAK/OTHER only', 'not_in_sheet' => 'Not on the sheet'][$sheetList] }} <a href="{{ route('vehicles.index', request()->except('sheet_list', 'page')) }}" class="text-white ms-1">&times;</a></span>
+                                <span class="badge badge-neutral">{{ ['main' => 'Main list only', 'fastbreak' => 'FASTBREAK/OTHER only', 'not_in_sheet' => 'Not on the sheet'][$sheetList] }} <a href="{{ route('vehicles.index', array_merge(request()->except('sheet_list', 'page'), ['sheet_list' => 'all'])) }}" class="text-white ms-1">&times;</a></span>
                             @endif
                             @if(($status ?? '') === 'Reserved' && $reservationDateFrom)
                                 <span class="badge badge-neutral">Reservation ≥ {{ date('M d, Y', strtotime($reservationDateFrom)) }} <a href="{{ route('vehicles.index', request()->except('reservation_date_from', 'page')) }}" class="text-white ms-1">&times;</a></span>
@@ -1775,7 +1775,7 @@
             el.style.display = show ? '' : 'none';
         });
         if (!show) {
-            ['purchase_date_from', 'purchase_date_to', 'sheet_list'].forEach(function (id) {
+            ['purchase_date_from', 'purchase_date_to'].forEach(function (id) {
                 const input = document.getElementById(id);
                 if (input) input.value = '';
             });
