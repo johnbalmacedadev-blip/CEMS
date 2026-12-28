@@ -315,6 +315,7 @@ Route::middleware(['auth', 'page.permission', 'log.activity'])->group(function (
     
     // Vehicle routes (export-list must be registered before vehicles/{vehicle})
     Route::get('vehicles/export-list', [VehicleController::class, 'exportIndex'])->name('vehicles.export-list');
+    Route::get('vehicles/location-list', [VehicleController::class, 'locationList'])->name('vehicles.location-list');
     Route::get('vehicles/search-archiveable', [VehicleController::class, 'searchArchiveable'])->name('vehicles.search-archiveable');
     Route::post('vehicles/import/upload', [App\Http\Controllers\VehicleExcelImportController::class, 'upload'])->name('vehicles.import.upload');
     Route::post('vehicles/import/analyze', [App\Http\Controllers\VehicleExcelImportController::class, 'analyze'])->name('vehicles.import.analyze');

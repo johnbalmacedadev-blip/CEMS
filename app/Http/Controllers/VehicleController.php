@@ -1330,6 +1330,69 @@ class VehicleController extends Controller
     /**
      * JSON payload for the Unit Report eye-icon quick view modal (Excel-style labels).
      */
+    /**
+     * Units behind a location card's number on the Unit Report, 20 per page, for the pop-up list.
+     * Uses the same filters as the cards, then limits to one location (or no location).
+     */
+    public function locationList(Request $request)
+    {
+        $params = $request->all();
+        $location = (string) ($params['card_location'] ?? '');
+        unset($params['branch_location_id'], $params['page'], $params['locations'], $params['locations_none'], $params['card_location']);
+        $status = (string) ($params['status'] ?? 'all');
+
+        $query = $this->vehiclesIndexBaseQuery(new Request($params));
+        if ($location === 'none') {
+            $query->whereNull('branch_location_id');
+        } elseif (ctype_digit($location)) {
+            $query->where('branch_location_id', (int) $location);
+        } else {
+            return response()->json(['ok' => false, 'message' => 'Unknown location.'], 422);
+        }
+        if (in_array($status, ['Reserved', 'Released'], true) && Schema::hasTable('vehicle_status_details')) {
+            $query->with('statusDetail');
+        }
+
+        $page = $query->paginate(20, ['*'], 'page', max(1, (int) $request->get('page', 1)));
+        $fmt = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('M d, Y') : null;
+
+        $rows = collect($page->items())->map(function (Vehicle $v) use ($status, $fmt) {
+            $sd = $v->relationLoaded('statusDetail') ? $v->statusDetail : null;
+            $date = match ($status) {
+                'Reserved' => $fmt($sd?->sale_date),
+                'Released' => $fmt($sd?->release_date),
+                default => $fmt($v->purchase_date),
+            };
+
+            return [
+                'id' => $v->id,
+                'vehicle' => trim($v->year.' '.$v->make.' '.$v->model.' '.($v->variant ?? '')),
+                'plate' => $v->plate_number,
+                'colour' => $v->colour,
+                'transmission' => $v->transmission,
+                'status' => $v->status,
+                'date' => $date,
+                'quick_view_url' => route('vehicles.quick-view', $v),
+                'show_url' => route('vehicles.show', $v),
+            ];
+        })->values();
+
+        return response()->json([
+            'ok' => true,
+            'total' => $page->total(),
+            'page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'from' => $page->firstItem(),
+            'to' => $page->lastItem(),
+            'date_label' => match ($status) {
+                'Reserved' => 'Sale Date',
+                'Released' => 'Release Date',
+                default => 'Purchase Date',
+            },
+            'rows' => $rows,
+        ]);
+    }
+
     public function quickView(Vehicle $vehicle)
     {
         try {

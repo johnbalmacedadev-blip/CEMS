@@ -575,7 +575,9 @@
                                     <div class="d-flex align-items-center justify-content-between pe-4">
                                         <div>
                                             <div class="small text-muted text-uppercase fw-semibold">Location {{ $loc['name'] }}</div>
-                                            <div class="fs-5 fw-bold text-dark">{{ number_format($loc['count']) }}</div>
+                                            <button type="button" class="btn btn-link p-0 fs-5 fw-bold text-dark text-decoration-none location-list-btn"
+                                                    data-location="{{ $locId }}" data-location-name="{{ $loc['name'] }}" data-count="{{ $loc['count'] }}"
+                                                    title="Click to see these {{ number_format($loc['count']) }} units">{{ number_format($loc['count']) }} <i class="fas fa-list-ul small text-muted ms-1"></i></button>
                                         </div>
                                         <span class="badge {{ $badgeClass }}">{{ $loc['name'] }}</span>
                                     </div>
@@ -602,7 +604,9 @@
                                     <div class="d-flex align-items-center justify-content-between pe-4">
                                         <div>
                                             <div class="small text-muted text-uppercase fw-semibold">No Location</div>
-                                            <div class="fs-5 fw-bold text-dark">{{ number_format($unassignedLocationCount) }}</div>
+                                            <button type="button" class="btn btn-link p-0 fs-5 fw-bold text-dark text-decoration-none location-list-btn"
+                                                    data-location="none" data-location-name="No location" data-count="{{ $unassignedLocationCount }}"
+                                                    title="Click to see these {{ number_format($unassignedLocationCount) }} units">{{ number_format($unassignedLocationCount) }} <i class="fas fa-list-ul small text-muted ms-1"></i></button>
                                         </div>
                                         <span class="badge bg-light text-dark border">—</span>
                                     </div>
@@ -1425,6 +1429,36 @@
 @endcanPage
 
 {{-- Unit Report quick view (Excel-style fields) --}}
+<div class="modal fade" id="locationListModal" tabindex="-1" aria-labelledby="locationListModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="locationListModalLabel"><i class="fas fa-list-ul me-2"></i><span id="locationListTitle">Units</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="locationListLoading" class="text-center py-5 text-muted"><i class="fas fa-spinner fa-spin fa-2x mb-3 d-block"></i>Loading units…</div>
+                <div id="locationListError" class="alert alert-danger d-none mb-0"></div>
+                <div id="locationListWrap" class="d-none">
+                    <p class="small text-muted mb-2">Click a unit to see its details.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr><th>#</th><th>Vehicle</th><th>Plate Number</th><th>Color</th><th>Transmission</th><th id="locationListDateHead">Date</th><th>Status</th></tr>
+                            </thead>
+                            <tbody id="locationListBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <span class="small text-muted" id="locationListRange"></span>
+                <nav aria-label="Unit list pages"><ul class="pagination pagination-sm mb-0" id="locationListPager"></ul></nav>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="vehicleQuickViewModal" tabindex="-1" aria-labelledby="vehicleQuickViewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
@@ -1776,6 +1810,130 @@
             openQuickView(url);
             setArchiveTarget(btn.getAttribute('data-archive-url'), btn.getAttribute('data-archive-label'));
         });
+
+        // Location card numbers: pop-up list of the units behind the number, 20 per page.
+        (function initLocationList() {
+            const listModalEl = document.getElementById('locationListModal');
+            if (!listModalEl) return;
+            const listTitle = document.getElementById('locationListTitle');
+            const listLoading = document.getElementById('locationListLoading');
+            const listError = document.getElementById('locationListError');
+            const listWrap = document.getElementById('locationListWrap');
+            const listBody = document.getElementById('locationListBody');
+            const listDateHead = document.getElementById('locationListDateHead');
+            const listRange = document.getElementById('locationListRange');
+            const listPager = document.getElementById('locationListPager');
+            const listUrl = @json(route('vehicles.location-list'));
+            let current = { location: null, name: '', page: 1 };
+            let reopenList = false;
+
+            function listModal() {
+                return (typeof bootstrap !== 'undefined' && bootstrap.Modal) ? bootstrap.Modal.getOrCreateInstance(listModalEl) : null;
+            }
+
+            function pagerItem(label, page, disabled, active) {
+                return '<li class="page-item' + (disabled ? ' disabled' : '') + (active ? ' active' : '') + '">' +
+                    '<a class="page-link" href="#" data-page="' + page + '">' + label + '</a></li>';
+            }
+
+            function renderPager(page, last) {
+                if (last <= 1) { listPager.innerHTML = ''; return; }
+                let html = pagerItem('&laquo;', page - 1, page <= 1, false);
+                const pages = new Set([1, last, page - 1, page, page + 1]);
+                let prev = 0;
+                Array.from(pages).filter(function (p) { return p >= 1 && p <= last; }).sort(function (a, b) { return a - b; }).forEach(function (p) {
+                    if (p - prev > 1) html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+                    html += pagerItem(String(p), p, false, p === page);
+                    prev = p;
+                });
+                html += pagerItem('&raquo;', page + 1, page >= last, false);
+                listPager.innerHTML = html;
+            }
+
+            async function loadList(page) {
+                current.page = page;
+                listLoading.classList.remove('d-none');
+                listError.classList.add('d-none');
+                listWrap.classList.add('d-none');
+                const params = new URLSearchParams(window.location.search);
+                params.delete('page');
+                params.set('card_location', current.location);
+                params.set('page', String(page));
+                try {
+                    const res = await fetch(listUrl + '?' + params.toString(), {
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) throw new Error(data.message || 'Could not load the units.');
+                    listDateHead.textContent = data.date_label || 'Date';
+                    listBody.innerHTML = (data.rows || []).map(function (row, i) {
+                        return '<tr class="location-list-row" role="button" style="cursor:pointer" data-url="' + escapeHtml(row.quick_view_url) + '" title="View details">' +
+                            '<td>' + ((data.from || 1) + i) + '</td>' +
+                            '<td class="fw-semibold">' + escapeHtml(row.vehicle) + '</td>' +
+                            '<td><span class="badge bg-secondary">' + escapeHtml(row.plate || 'No plate') + '</span></td>' +
+                            '<td>' + escapeHtml(row.colour || '—') + '</td>' +
+                            '<td>' + escapeHtml(row.transmission || '—') + '</td>' +
+                            '<td>' + escapeHtml(row.date || '—') + '</td>' +
+                            '<td>' + escapeHtml(row.status || '') + '</td></tr>';
+                    }).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">No units.</td></tr>';
+                    listRange.textContent = data.total ? ('Showing ' + data.from + '–' + data.to + ' of ' + Number(data.total).toLocaleString()) : '';
+                    renderPager(data.page, data.last_page);
+                    listWrap.classList.remove('d-none');
+                } catch (err) {
+                    listError.textContent = err.message || 'Could not load the units.';
+                    listError.classList.remove('d-none');
+                } finally {
+                    listLoading.classList.add('d-none');
+                }
+            }
+
+            document.addEventListener('click', function (event) {
+                const btn = event.target.closest('.location-list-btn');
+                if (!btn) return;
+                event.preventDefault();
+                event.stopPropagation();
+                current = { location: btn.getAttribute('data-location'), name: btn.getAttribute('data-location-name') || '', page: 1 };
+                listTitle.textContent = current.name + ' — ' + Number(btn.getAttribute('data-count') || 0).toLocaleString() + ' units';
+                listBody.innerHTML = '';
+                listPager.innerHTML = '';
+                listRange.textContent = '';
+                const m = listModal();
+                if (m) m.show();
+                loadList(1);
+            });
+
+            listPager.addEventListener('click', function (event) {
+                const a = event.target.closest('a[data-page]');
+                if (!a) return;
+                event.preventDefault();
+                if (a.parentElement.classList.contains('disabled') || a.parentElement.classList.contains('active')) return;
+                loadList(parseInt(a.getAttribute('data-page'), 10));
+            });
+
+            listBody.addEventListener('click', function (event) {
+                const tr = event.target.closest('.location-list-row');
+                if (!tr) return;
+                const url = tr.getAttribute('data-url');
+                if (!url) return;
+                reopenList = true;
+                const m = listModal();
+                listModalEl.addEventListener('hidden.bs.modal', function onHidden() {
+                    listModalEl.removeEventListener('hidden.bs.modal', onHidden);
+                    openQuickView(url);
+                    setArchiveTarget('', '');
+                });
+                if (m) m.hide();
+            });
+
+            // Closing the unit details goes back to the list where it was.
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                if (!reopenList) return;
+                reopenList = false;
+                const m = listModal();
+                if (m) m.show();
+            });
+        })();
     })();
 
     // Show release-date range when filtering Released (or when range values are already set)
