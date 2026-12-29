@@ -65,7 +65,7 @@ class VideoPostingTrackerController extends Controller
 
         $records = $query->orderByRaw('COALESCE(date_posted_social, record_date) DESC')
             ->orderBy('created_at', 'desc')
-            ->paginate(25)
+            ->sortFromRequest()->paginate(25)
             ->withQueryString();
 
         $showrooms = BranchLocation::ordered()->pluck('name');

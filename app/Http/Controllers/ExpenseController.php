@@ -398,13 +398,13 @@ class ExpenseController extends Controller
         // For expenses section, query expense items directly with filters
         if ($section == 'expenses') {
             $query = $this->expenseInventoryItemsQuery($request, 'expenses');
-            $expenseItems = $query->paginate(15)->withQueryString();
+            $expenseItems = $query->sortFromRequest()->paginate(15)->withQueryString();
             $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
             $externalExpenseItems = null;
             $expenseBudgetSummary = $this->buildExpenseBudgetSummary($request);
         } elseif ($section == 'external-expenses') {
             $query = $this->expenseInventoryItemsQuery($request, 'external-expenses');
-            $externalExpenseItems = $query->paginate(15)->withQueryString();
+            $externalExpenseItems = $query->sortFromRequest()->paginate(15)->withQueryString();
             $expenseItems = null;
             $paymentMethods = null;
             $expenseBudgetSummary = null;
@@ -466,7 +466,7 @@ class ExpenseController extends Controller
                     ->orderBy('expense_date', 'desc')
                     ->orderBy('id', 'desc');
                 $mechanicPartsTotal = (float) (clone $partsQuery)->sum('amount');
-                $mechanicParts = $partsQuery->paginate(50)->withQueryString();
+                $mechanicParts = $partsQuery->sortFromRequest('parts_sort')->paginate(50)->withQueryString();
             } else {
                 $extQuery = \App\Models\MechanicExpenseRecord::external()
                     ->when($search, function ($q) use ($search) {
@@ -481,7 +481,7 @@ class ExpenseController extends Controller
                     ->orderBy('expense_date', 'desc')
                     ->orderBy('id', 'desc');
                 $mechanicExternalsTotal = (float) (clone $extQuery)->sum('amount');
-                $mechanicExternals = $extQuery->paginate(50)->withQueryString();
+                $mechanicExternals = $extQuery->sortFromRequest('ext_sort')->paginate(50)->withQueryString();
             }
 
             $tools = \App\Models\Tool::query()

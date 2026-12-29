@@ -66,15 +66,15 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Date</th>
-                                <th>Year</th>
-                                <th>Make / Model</th>
-                                <th>Plate</th>
-                                <th>Status</th>
-                                <th>Paint Rec.</th>
+                                <th data-sort="date">Date</th>
+                                <th data-sort="year">Year</th>
+                                <th data-sort="make">Make / Model</th>
+                                <th data-sort="plate_number">Plate</th>
+                                <th data-sort="final_status">Status</th>
+                                <th data-sort="paint_recommendation">Paint Rec.</th>
                                 <th class="text-center" style="width:9rem;">Actions</th>
                             </tr>
                         </thead>

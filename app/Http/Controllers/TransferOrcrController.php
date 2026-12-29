@@ -31,7 +31,7 @@ class TransferOrcrController extends Controller
             ->with('otherTransactions')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->paginate(20)
+            ->sortFromRequest()->paginate(20)
             ->withQueryString();
 
         $branches = BranchLocation::ordered()->get();

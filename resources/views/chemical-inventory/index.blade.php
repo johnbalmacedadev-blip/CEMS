@@ -123,17 +123,17 @@
                     <div class="text-center text-muted py-5">No stock records found.</div>
                 @else
                     <div class="table-responsive">
-                        <table class="table table-striped table-hover align-middle mb-0">
+                        <table data-server-sort class="table table-striped table-hover align-middle mb-0">
                             <thead class="table-dark">
                                 <tr>
-                                    <th style="width:4rem;">#</th>
-                                    <th>Location</th>
-                                    <th>Item</th>
-                                    <th>Existing count</th>
-                                    <th>Date of count</th>
-                                    <th>Counted by</th>
-                                    <th>Location stored</th>
-                                    <th>Verified by photo?</th>
+                                    <th data-sort="id" style="width:4rem;">#</th>
+                                    <th data-sort="location">Location</th>
+                                    <th data-sort="item">Item</th>
+                                    <th data-sort="existing_count">Existing count</th>
+                                    <th data-sort="count_date">Date of count</th>
+                                    <th data-sort="counted_by">Counted by</th>
+                                    <th data-sort="location_stored">Location stored</th>
+                                    <th data-sort="verified_by_photo">Verified by photo?</th>
                                     <th class="text-end" style="width:7rem;">Actions</th>
                                 </tr>
                             </thead>
@@ -196,20 +196,20 @@
                     <div class="text-center text-muted py-5">No movement records found.</div>
                 @else
                     <div class="table-responsive">
-                        <table class="table table-striped table-hover align-middle mb-0">
+                        <table data-server-sort class="table table-striped table-hover align-middle mb-0">
                             <thead class="table-dark">
                                 <tr>
-                                    <th style="width:4rem;">#</th>
-                                    <th>Location</th>
-                                    <th>Period</th>
-                                    <th>Item</th>
-                                    <th>Brand</th>
-                                    <th>Size / pieces</th>
-                                    <th>Date</th>
-                                    <th>Type</th>
-                                    <th>Description</th>
-                                    <th>By</th>
-                                    <th>Remaining</th>
+                                    <th data-sort="id" style="width:4rem;">#</th>
+                                    <th data-sort="location">Location</th>
+                                    <th data-sort="period_label">Period</th>
+                                    <th data-sort="item">Item</th>
+                                    <th data-sort="brand">Brand</th>
+                                    <th data-sort="size_or_pieces">Size / pieces</th>
+                                    <th data-sort="movement_date">Date</th>
+                                    <th data-sort="movement_type">Type</th>
+                                    <th data-sort="quantity_text">Description</th>
+                                    <th data-sort="moved_by">By</th>
+                                    <th data-sort="remaining_count">Remaining</th>
                                     <th class="text-end" style="width:7rem;">Actions</th>
                                 </tr>
                             </thead>

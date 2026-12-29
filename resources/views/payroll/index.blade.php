@@ -105,15 +105,15 @@
         <div class="card-body p-0">
             @if($employees->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Employee</th>
-                                <th>Role</th>
-                                <th>Location</th>
-                                <th>Contract Type</th>
-                                <th>Contract Start</th>
-                                <th>Status</th>
+                                <th data-sort="last_name">Employee</th>
+                                <th data-sort="role">Role</th>
+                                <th data-sort="location">Location</th>
+                                <th data-sort="contract_type">Contract Type</th>
+                                <th data-sort="contract_start">Contract Start</th>
+                                <th data-sort="status">Status</th>
                                 <th class="text-center">Action</th>
                             </tr>
                         </thead>

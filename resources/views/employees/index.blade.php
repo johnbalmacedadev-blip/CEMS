@@ -138,20 +138,20 @@
                 <div class="card-body">
                     @if($employees->count() > 0)
                         <div class="table-responsive">
-                            <table class="table table-striped table-hover">
+                            <table data-server-sort class="table table-striped table-hover">
                                 <thead class="table-dark">
                                     <tr>
-                                        <th>#</th>
-                                        <th>Name</th>
-                                        <th>Contract Start</th>
-                                        <th>Contract Type</th>
-                                        <th>Role</th>
-                                        <th>Location</th>
-                                        <th>SSS</th>
-                                        <th>PhilHealth</th>
-                                        <th>Pag-IBIG</th>
-                                        <th>Birthdate</th>
-                                        <th>Status</th>
+                                        <th data-sort="id">#</th>
+                                        <th data-sort="last_name">Name</th>
+                                        <th data-sort="contract_start">Contract Start</th>
+                                        <th data-sort="contract_type">Contract Type</th>
+                                        <th data-sort="role">Role</th>
+                                        <th data-sort="location">Location</th>
+                                        <th data-sort="sss">SSS</th>
+                                        <th data-sort="philhealth">PhilHealth</th>
+                                        <th data-sort="pagibig">Pag-IBIG</th>
+                                        <th data-sort="birthdate">Birthdate</th>
+                                        <th data-sort="status">Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>

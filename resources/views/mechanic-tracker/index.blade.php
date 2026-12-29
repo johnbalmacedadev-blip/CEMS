@@ -72,17 +72,17 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Date</th>
-                                <th>Type</th>
-                                <th>Mechanic / Category</th>
-                                <th>Unit</th>
-                                <th>Description</th>
-                                <th>Labor / Work</th>
-                                <th class="text-end">Cost</th>
-                                <th>Status</th>
+                                <th data-sort="job_date">Date</th>
+                                <th data-sort="job_type">Type</th>
+                                <th data-sort="mechanic">Mechanic / Category</th>
+                                <th data-sort="unit_label">Unit</th>
+                                <th data-sort="description">Description</th>
+                                <th data-sort="labor">Labor / Work</th>
+                                <th data-sort="parts_cost" class="text-end">Cost</th>
+                                <th data-sort="status">Status</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

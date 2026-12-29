@@ -62,16 +62,16 @@
         <div class="card-body p-0">
             @if($ads->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Unit (Vehicle)</th>
-                                <th>Posted Date</th>
-                                <th>Video Link</th>
-                                <th>Social Media Post</th>
-                                <th>Ads/Boost Link</th>
-                                <th>Campaign ID</th>
-                                <th>Ad ID</th>
+                                <th data-sort="vehicle:make">Unit (Vehicle)</th>
+                                <th data-sort="posted_date">Posted Date</th>
+                                <th data-sort="video_link">Video Link</th>
+                                <th data-sort="social_media_post_link">Social Media Post</th>
+                                <th data-sort="ads_boost_link">Ads/Boost Link</th>
+                                <th data-sort="campaign_id">Campaign ID</th>
+                                <th data-sort="ad_id">Ad ID</th>
                                 <th class="text-center">Action</th>
                             </tr>
                         </thead>

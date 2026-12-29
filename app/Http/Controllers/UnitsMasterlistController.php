@@ -39,7 +39,7 @@ class UnitsMasterlistController extends Controller
         $units = $query->orderByRaw('list_number IS NULL')
             ->orderBy('list_number')
             ->orderBy('id')
-            ->paginate(25)
+            ->sortFromRequest()->paginate(25)
             ->withQueryString();
 
         return view('units-masterlist.index', compact('units'));

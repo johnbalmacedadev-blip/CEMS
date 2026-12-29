@@ -62,7 +62,7 @@ class ChemicalInventoryController extends Controller
 
             $stockTotalQty = (int) (clone $query)->sum('existing_count');
             $stockCount = (clone $query)->count();
-            $stocks = $query->paginate(50)->withQueryString();
+            $stocks = $query->sortFromRequest()->paginate(50)->withQueryString();
         } else {
             $query = ChemicalMovement::query()
                 ->when($location, fn ($q) => $q->where('location', $location))
@@ -79,7 +79,7 @@ class ChemicalInventoryController extends Controller
                 ->orderBy('id', 'desc');
 
             $movementCount = (clone $query)->count();
-            $movements = $query->paginate(50)->withQueryString();
+            $movements = $query->sortFromRequest()->paginate(50)->withQueryString();
         }
 
         $locations = ChemicalStock::locationOptions();

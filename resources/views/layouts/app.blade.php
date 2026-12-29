@@ -809,6 +809,7 @@
     })();
     </script>
     
+    @include('partials.table-sort')
     @stack('scripts')
     @yield('scripts')
     

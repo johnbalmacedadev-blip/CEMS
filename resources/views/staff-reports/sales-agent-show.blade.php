@@ -110,16 +110,16 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-striped table-hover align-middle mb-0">
+                <table data-server-sort class="table table-striped table-hover align-middle mb-0">
                     <thead class="table-dark">
                         <tr>
-                            <th>Date</th>
-                            <th>Showroom</th>
-                            <th>Plate</th>
-                            <th>Unit</th>
-                            <th>Type</th>
-                            <th>Status</th>
-                            <th class="text-end">Amount</th>
+                            <th data-sort="date_of_payment">Date</th>
+                            <th data-sort="showroom">Showroom</th>
+                            <th data-sort="plate_number">Plate</th>
+                            <th data-sort="unit">Unit</th>
+                            <th data-sort="transaction_type">Type</th>
+                            <th data-sort="commission_status">Status</th>
+                            <th data-sort="amount" class="text-end">Amount</th>
                         </tr>
                     </thead>
                     <tbody>

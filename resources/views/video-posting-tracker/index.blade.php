@@ -76,19 +76,19 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 table-sm">
+                    <table data-server-sort class="table table-hover align-middle mb-0 table-sm">
                         <thead class="table-light">
                             <tr>
-                                <th style="width:3rem;">#</th>
-                                <th>Vlogger</th>
-                                <th>Category</th>
-                                <th>Showroom</th>
-                                <th>Featured Car/s or Client</th>
-                                <th>Plate No.</th>
-                                <th>Date Uploaded to G Drive</th>
-                                <th>Date Posted on Social Media</th>
-                                <th>Name of File in G Drive</th>
-                                <th class="text-center">Link to Post</th>
+                                <th data-sort="id" style="width:3rem;">#</th>
+                                <th data-sort="vlogger">Vlogger</th>
+                                <th data-sort="category">Category</th>
+                                <th data-sort="showroom">Showroom</th>
+                                <th data-sort="featured_car_or_client">Featured Car/s or Client</th>
+                                <th data-sort="plate_number">Plate No.</th>
+                                <th data-sort="date_uploaded_gdrive">Date Uploaded to G Drive</th>
+                                <th data-sort="date_posted_social">Date Posted on Social Media</th>
+                                <th data-sort="gdrive_file_name">Name of File in G Drive</th>
+                                <th data-sort="link_url" class="text-center">Link to Post</th>
                                 <th class="text-center text-nowrap">Actions</th>
                             </tr>
                         </thead>

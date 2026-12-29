@@ -65,20 +65,20 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0">
+                    <table data-server-sort class="table table-bordered align-middle mb-0">
                         <thead class="table-primary">
                             <tr>
-                                <th class="text-center">#</th>
-                                <th>SALES</th>
-                                <th>YEAR</th>
-                                <th>MAKE</th>
-                                <th>MODEL</th>
-                                <th>NUMBER</th>
-                                <th>TRANSACTION</th>
-                                <th>SOURCE</th>
-                                <th>RESERVATION</th>
-                                <th>RELEASE DATE</th>
-                                <th class="text-end">AMOUNT</th>
+                                <th data-sort="id" class="text-center">#</th>
+                                <th data-sort="sales">SALES</th>
+                                <th data-sort="year">YEAR</th>
+                                <th data-sort="make">MAKE</th>
+                                <th data-sort="model">MODEL</th>
+                                <th data-sort="number">NUMBER</th>
+                                <th data-sort="transaction">TRANSACTION</th>
+                                <th data-sort="source">SOURCE</th>
+                                <th data-sort="reservation_date">RESERVATION</th>
+                                <th data-sort="release_date">RELEASE DATE</th>
+                                <th data-sort="amount" class="text-end">AMOUNT</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

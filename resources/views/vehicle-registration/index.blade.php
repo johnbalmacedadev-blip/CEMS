@@ -108,26 +108,26 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive vehicle-reg-drag-scroll" id="vehicleRegTableScroll">
-                    <table class="table table-bordered align-middle mb-0 vehicle-reg-table">
+                    <table data-server-sort class="table table-bordered align-middle mb-0 vehicle-reg-table">
                         <thead class="table-dark">
                             <tr>
-                                <th>BRANCH</th>
-                                <th>DATE</th>
-                                <th>PLATE</th>
-                                <th>MAKE</th>
-                                <th>SERIES</th>
-                                <th>YEAR</th>
-                                <th>RENEWAL REG. OR</th>
-                                <th>RENEWAL SOP</th>
-                                <th>SMOKE NA</th>
-                                <th>DUPLICATE PLATE</th>
-                                <th>MIGRATE</th>
-                                <th>DUPLICATE CR</th>
-                                <th>PNP CLEARANCE</th>
-                                <th>CONFIRMATION</th>
-                                <th>REMARKS</th>
-                                <th>COC NO.</th>
-                                <th>STATUS</th>
+                                <th data-sort="branch:name">BRANCH</th>
+                                <th data-sort="date">DATE</th>
+                                <th data-sort="vehicle:plate_number">PLATE</th>
+                                <th data-sort="vehicle:make">MAKE</th>
+                                <th data-sort="vehicle:model">SERIES</th>
+                                <th data-sort="vehicle:year">YEAR</th>
+                                <th data-sort="renewal_reg_or">RENEWAL REG. OR</th>
+                                <th data-sort="renewal_sop">RENEWAL SOP</th>
+                                <th data-sort="smoke_na">SMOKE NA</th>
+                                <th data-sort="duplicate_plate">DUPLICATE PLATE</th>
+                                <th data-sort="migrate">MIGRATE</th>
+                                <th data-sort="duplicate_cr">DUPLICATE CR</th>
+                                <th data-sort="pnp_clearance">PNP CLEARANCE</th>
+                                <th data-sort="confirmation">CONFIRMATION</th>
+                                <th data-sort="remarks">REMARKS</th>
+                                <th data-sort="coc_no">COC NO.</th>
+                                <th data-sort="status">STATUS</th>
                                 <th>TOTAL</th>
                                 <th class="text-center">Actions</th>
                             </tr>
@@ -136,8 +136,8 @@
                             @foreach($records as $r)
                                 @php
                                     $v = $r->vehicle;
-                                    $makeName = $v->make && is_object($v->make) ? $v->make->name : ($v->make ?? '');
-                                    $seriesName = $v->vehicleModel && is_object($v->vehicleModel) ? $v->vehicleModel->name : ($v->model ?? '');
+                                    $makeName = ! $v ? '' : ($v->make && is_object($v->make) ? $v->make->name : ($v->make ?? ''));
+                                    $seriesName = ! $v ? '' : ($v->vehicleModel && is_object($v->vehicleModel) ? $v->vehicleModel->name : ($v->model ?? ''));
                                 @endphp
                                 <tr>
                                     <td>
@@ -153,7 +153,7 @@
                                     </td>
                                     <td>{{ $makeName ?: '—' }}</td>
                                     <td>{{ $seriesName ?: '—' }}</td>
-                                    <td>{{ $v->year ?? '—' }}</td>
+                                    <td>{{ $v?->year ?? '—' }}</td>
                                     <td>{{ $r->renewal_reg_or !== null ? number_format((float)$r->renewal_reg_or, 2) : '—' }}</td>
                                     <td>{{ $r->renewal_sop !== null ? number_format((float)$r->renewal_sop, 2) : '—' }}</td>
                                     <td>{{ $r->smoke_na !== null ? number_format((float)$r->smoke_na, 2) : '—' }}</td>

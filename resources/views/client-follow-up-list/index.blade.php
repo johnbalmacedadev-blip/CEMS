@@ -72,18 +72,18 @@
         <div class="card-body p-0">
             @if($clients->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover table-sm align-middle mb-0">
+                    <table data-server-sort class="table table-hover table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Inquiry Date</th>
-                                <th>Sales Executive</th>
-                                <th>Application</th>
-                                <th>Customer Name</th>
-                                <th>Phone</th>
-                                <th>Unit Inquired</th>
-                                <th>About What</th>
-                                <th>Latest Follow-up</th>
-                                <th>Status</th>
+                                <th data-sort="date_of_first_inquiry">Inquiry Date</th>
+                                <th data-sort="executive:name">Sales Executive</th>
+                                <th data-sort="application">Application</th>
+                                <th data-sort="client_name">Customer Name</th>
+                                <th data-sort="contact_number">Phone</th>
+                                <th data-sort="unit_inquired">Unit Inquired</th>
+                                <th data-sort="about_what">About What</th>
+                                <th data-sort="follow_up_date">Latest Follow-up</th>
+                                <th data-sort="status">Status</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

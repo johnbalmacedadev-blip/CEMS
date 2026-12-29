@@ -1492,7 +1492,7 @@
                 <div id="locationListWrap" class="d-none">
                     <p class="small text-muted mb-2">Click a unit to see its details.</p>
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0">
+                        <table class="table table-sm table-hover align-middle mb-0 no-sort">
                             <thead class="table-light">
                                 <tr><th>#</th><th>Vehicle</th><th>Plate Number</th><th>Color</th><th>Transmission</th><th id="locationListDateHead">Date</th><th>Status</th></tr>
                             </thead>

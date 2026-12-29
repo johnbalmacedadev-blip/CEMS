@@ -74,15 +74,15 @@
         <div class="card-body p-0">
             @if($documents->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Title</th>
-                                <th>Unit</th>
-                                <th>Due Date</th>
-                                <th>Priority</th>
-                                <th>Status</th>
-                                <th>Description</th>
+                                <th data-sort="title">Title</th>
+                                <th data-sort="vehicle:make">Unit</th>
+                                <th data-sort="due_date">Due Date</th>
+                                <th data-sort="priority">Priority</th>
+                                <th data-sort="status">Status</th>
+                                <th data-sort="description">Description</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

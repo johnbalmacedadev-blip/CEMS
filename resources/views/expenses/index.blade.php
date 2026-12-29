@@ -184,20 +184,20 @@
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
-                            <table class="table table-striped table-hover" style="width: 100%; table-layout: auto;">
+                            <table data-server-sort class="table table-striped table-hover" style="width: 100%; table-layout: auto;">
                                 <thead class="table-dark">
                                     <tr>
-                                        <th>Transaction Date</th>
-                                        <th>Expense Date</th>
-                                        <th>Description</th>
-                                        <th>Expense Type</th>
-                                        <th>Payment Method</th>
-                                        <th>Requested By</th>
-                                        <th>Approved By</th>
-                                        <th>Paid By</th>
-                                        <th>Store / Shop</th>
-                                        <th>Cost</th>
-                                        <th>Vehicle</th>
+                                        <th data-sort="expense_transaction:transaction_date">Transaction Date</th>
+                                        <th data-sort="expense_date">Expense Date</th>
+                                        <th data-sort="description">Description</th>
+                                        <th data-sort="payment_tag">Expense Type</th>
+                                        <th data-sort="payment_method:name">Payment Method</th>
+                                        <th data-sort="requested_by">Requested By</th>
+                                        <th data-sort="approved_by">Approved By</th>
+                                        <th data-sort="care_of">Paid By</th>
+                                        <th data-sort="store_shop">Store / Shop</th>
+                                        <th data-sort="cost">Cost</th>
+                                        <th data-sort="vehicle:make">Vehicle</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -343,14 +343,14 @@
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-striped table-hover">
+                                <table data-server-sort class="table table-striped table-hover">
                                     <thead class="table-dark">
                                         <tr>
-                                            <th>Expenses</th>
-                                            <th>Amount</th>
-                                            <th>Repaired By</th>
-                                            <th>Unit</th>
-                                            <th>Date</th>
+                                            <th data-sort="description">Expenses</th>
+                                            <th data-sort="cost">Amount</th>
+                                            <th data-sort="store_shop">Repaired By</th>
+                                            <th data-sort="vehicle:make">Unit</th>
+                                            <th data-sort="expense_date">Date</th>
                                             <th>Actions</th>
                                         </tr>
                                     </thead>
@@ -667,13 +667,13 @@
                                 </div>
                             @else
                                 <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0">
+                                    <table data-server-sort="parts_sort" class="table table-striped table-hover align-middle mb-0">
                                         <thead class="table-dark">
                                             <tr>
-                                                <th style="width: 4rem;">#</th>
-                                                <th>Parts</th>
-                                                <th style="width: 10rem;">Amount</th>
-                                                <th style="width: 10rem;">Date</th>
+                                                <th data-sort="id" style="width: 4rem;">#</th>
+                                                <th data-sort="description">Parts</th>
+                                                <th data-sort="amount" style="width: 10rem;">Amount</th>
+                                                <th data-sort="expense_date" style="width: 10rem;">Date</th>
                                                 <th class="text-end" style="width: 7rem;">Actions</th>
                                             </tr>
                                         </thead>
@@ -742,14 +742,14 @@
                                 </div>
                             @else
                                 <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0">
+                                    <table data-server-sort="ext_sort" class="table table-striped table-hover align-middle mb-0">
                                         <thead class="table-dark">
                                             <tr>
-                                                <th>Expenses</th>
-                                                <th>Amount</th>
-                                                <th>Repaired By</th>
-                                                <th>Unit</th>
-                                                <th>Date</th>
+                                                <th data-sort="description">Expenses</th>
+                                                <th data-sort="amount">Amount</th>
+                                                <th data-sort="repaired_by">Repaired By</th>
+                                                <th data-sort="unit_label">Unit</th>
+                                                <th data-sort="expense_date">Date</th>
                                                 <th class="text-end" style="width: 7rem;">Actions</th>
                                             </tr>
                                         </thead>

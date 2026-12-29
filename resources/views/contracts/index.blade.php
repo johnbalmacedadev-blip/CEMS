@@ -80,16 +80,16 @@
         <div class="card-body p-0">
             @if($contracts->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Title</th>
+                                <th data-sort="title">Title</th>
                                 <th>Linked to</th>
-                                <th>Type</th>
-                                <th>Party</th>
-                                <th>Start Date</th>
-                                <th>End Date</th>
-                                <th>Status</th>
+                                <th data-sort="contract_type">Type</th>
+                                <th data-sort="party_name">Party</th>
+                                <th data-sort="start_date">Start Date</th>
+                                <th data-sort="end_date">End Date</th>
+                                <th data-sort="status">Status</th>
                                 <th>File</th>
                                 <th class="text-center">Actions</th>
                             </tr>

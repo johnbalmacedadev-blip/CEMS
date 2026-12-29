@@ -39,7 +39,7 @@ class EmployeeController extends Controller
             });
         }
 
-        $employees = $query->orderBy('last_name')->orderBy('first_name')->paginate(15);
+        $employees = $query->orderBy('last_name')->orderBy('first_name')->sortFromRequest()->paginate(15);
 
         $activeCount = Employee::where('status', 'active')->count();
         $inactiveCount = Employee::where('status', 'inactive')->count();

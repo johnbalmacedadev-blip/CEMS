@@ -42,7 +42,7 @@ class DriverActivityTrackerController extends Controller
 
         $records = $query->orderBy('activity_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->paginate(15)
+            ->sortFromRequest()->paginate(15)
             ->withQueryString();
 
         return view('driver-activity-tracker.index', compact('records'));

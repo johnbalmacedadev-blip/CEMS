@@ -60,18 +60,18 @@
         <div class="card-body p-0">
             @if($appointments->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Date Added</th>
-                                <th>Added By</th>
-                                <th>Customer</th>
-                                <th>Phone</th>
-                                <th>Showroom</th>
-                                <th>Date of Visit</th>
-                                <th>Preferred Unit</th>
-                                <th>Sales Exec</th>
-                                <th>Outcome</th>
+                                <th data-sort="date_added_to_schedule">Date Added</th>
+                                <th data-sort="added_by">Added By</th>
+                                <th data-sort="customer_last_name">Customer</th>
+                                <th data-sort="customer_phone_number">Phone</th>
+                                <th data-sort="showroom">Showroom</th>
+                                <th data-sort="date_of_visit">Date of Visit</th>
+                                <th data-sort="preferred_unit">Preferred Unit</th>
+                                <th data-sort="sales_exec_who_assisted">Sales Exec</th>
+                                <th data-sort="outcome">Outcome</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

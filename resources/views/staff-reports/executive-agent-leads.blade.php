@@ -72,20 +72,20 @@
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-sm table-striped table-hover mb-0 align-middle">
+                <table data-server-sort class="table table-sm table-striped table-hover mb-0 align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>Date</th>
+                            <th data-sort="date_of_first_inquiry">Date</th>
                             <th>Source</th>
-                            <th>Customer</th>
-                            <th>Phone</th>
-                            <th>Unit inquired</th>
-                            <th>About</th>
-                            <th>1st follow-up</th>
-                            <th>2nd follow-up</th>
-                            <th>3rd follow-up</th>
-                            <th>4th follow-up</th>
-                            <th>Notes</th>
+                            <th data-sort="client_name">Customer</th>
+                            <th data-sort="contact_number">Phone</th>
+                            <th data-sort="unit_inquired">Unit inquired</th>
+                            <th data-sort="about_what">About</th>
+                            <th data-sort="date_followed_up_1">1st follow-up</th>
+                            <th data-sort="date_followed_up_2">2nd follow-up</th>
+                            <th data-sort="date_followed_up_3">3rd follow-up</th>
+                            <th data-sort="date_followed_up_4">4th follow-up</th>
+                            <th data-sort="notes">Notes</th>
                             @if($canEditLead || $canDeleteLead)
                                 <th class="text-end" style="width: 6rem;">Actions</th>
                             @endif

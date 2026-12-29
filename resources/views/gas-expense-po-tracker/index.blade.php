@@ -61,17 +61,17 @@
 
             @if($gasExpenses->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 table-sm">
+                    <table data-server-sort="gas_sort" class="table table-hover align-middle mb-0 table-sm">
                         <thead class="table-light">
                             <tr>
-                                <th>Date</th>
-                                <th>P.O. No.</th>
-                                <th>Vehicle / Plate</th>
-                                <th>Driver</th>
-                                <th>Model</th>
-                                <th class="text-end">Amount</th>
-                                <th>Sent By</th>
-                                <th>Checked By</th>
+                                <th data-sort="date">Date</th>
+                                <th data-sort="po_number">P.O. No.</th>
+                                <th data-sort="plate_number">Vehicle / Plate</th>
+                                <th data-sort="driver">Driver</th>
+                                <th data-sort="model">Model</th>
+                                <th data-sort="gas_amount" class="text-end">Amount</th>
+                                <th data-sort="expense_sent_by">Sent By</th>
+                                <th data-sort="checked_by">Checked By</th>
                                 <th class="text-center">Action</th>
                             </tr>
                         </thead>
@@ -186,15 +186,15 @@
 
             @if($purchaseOrders->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 table-sm">
+                    <table data-server-sort="po_sort" class="table table-hover align-middle mb-0 table-sm">
                         <thead class="table-light">
                             <tr>
-                                <th>P.O. Number</th>
-                                <th>Date</th>
-                                <th>Vendor</th>
-                                <th>Description</th>
-                                <th class="text-end">Amount</th>
-                                <th>Status</th>
+                                <th data-sort="po_number">P.O. Number</th>
+                                <th data-sort="po_date">Date</th>
+                                <th data-sort="vendor">Vendor</th>
+                                <th data-sort="description">Description</th>
+                                <th data-sort="amount" class="text-end">Amount</th>
+                                <th data-sort="status">Status</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

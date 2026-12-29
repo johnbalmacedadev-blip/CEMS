@@ -91,28 +91,28 @@
         <div class="card-body p-0">
             @if($commissions->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover commission-sheet-table align-middle mb-0">
+                    <table data-server-sort class="table table-bordered table-hover commission-sheet-table align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>Showroom</th>
-                                <th>Year</th>
-                                <th>Make</th>
-                                <th>Model</th>
-                                <th>Plate #</th>
-                                <th>Transaction</th>
-                                <th>Status</th>
-                                <th>Sales agent</th>
+                                <th data-sort="id">#</th>
+                                <th data-sort="showroom">Showroom</th>
+                                <th data-sort="vehicle:year">Year</th>
+                                <th data-sort="vehicle:make">Make</th>
+                                <th data-sort="vehicle:model">Model</th>
+                                <th data-sort="plate_number">Plate #</th>
+                                <th data-sort="transaction_type">Transaction</th>
+                                <th data-sort="commission_status">Status</th>
+                                <th data-sort="agent_name">Sales agent</th>
                                 <th>Sales executive</th>
-                                <th>Client</th>
+                                <th data-sort="client_name">Client</th>
                                 <th>Reservation date / by</th>
-                                <th>Release date / by</th>
-                                <th class="text-end">Coms amount</th>
-                                <th class="text-end">Agents folder</th>
-                                <th class="text-end">Sales executive commission</th>
-                                <th>Proof of appt.</th>
-                                <th>Sign client w/ agent name</th>
-                                <th>Date of payment</th>
+                                <th data-sort="release_date">Release date / by</th>
+                                <th data-sort="amount" class="text-end">Coms amount</th>
+                                <th data-sort="agents_folder_amount" class="text-end">Agents folder</th>
+                                <th data-sort="sales_executive_commission" class="text-end">Sales executive commission</th>
+                                <th data-sort="proof_of_appointment">Proof of appt.</th>
+                                <th data-sort="sign_client_with_agent">Sign client w/ agent name</th>
+                                <th data-sort="date_of_payment">Date of payment</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

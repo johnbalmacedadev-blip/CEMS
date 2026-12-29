@@ -37,7 +37,7 @@ class InsuranceTrackerController extends Controller
         $records = $query->orderBy('release_date', 'desc')
             ->orderBy('reservation_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->paginate(20)
+            ->sortFromRequest()->paginate(20)
             ->withQueryString();
 
         return view('insurance-tracker.index', compact('records'));

@@ -138,19 +138,19 @@
                 <div class="card-body">
                     @if($agents->count() > 0)
                         <div class="table-responsive">
-                            <table class="table table-striped table-hover">
+                            <table data-server-sort class="table table-striped table-hover">
                                 <thead class="table-dark">
                                     <tr>
-                                        <th>#</th>
-                                        <th>Name</th>
-                                        <th>Sales Agent ID</th>
-                                        <th>Executive</th>
-                                        <th>Email</th>
-                                        <th>Phone</th>
-                                        <th>Department</th>
-                                        <th>Position</th>
-                                        <th>Commission Rate</th>
-                                        <th>Status</th>
+                                        <th data-sort="id">#</th>
+                                        <th data-sort="name">Name</th>
+                                        <th data-sort="sales_agent_id">Sales Agent ID</th>
+                                        <th data-sort="executive:name">Executive</th>
+                                        <th data-sort="email">Email</th>
+                                        <th data-sort="phone">Phone</th>
+                                        <th data-sort="department">Department</th>
+                                        <th data-sort="position">Position</th>
+                                        <th data-sort="commission_rate">Commission Rate</th>
+                                        <th data-sort="status">Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>

@@ -23,6 +23,11 @@ class AppServiceProvider extends ServiceProvider
         // Use Bootstrap 4 pagination
         \Illuminate\Pagination\Paginator::useBootstrapFour();
 
+        // Click-to-sort table headers: $query->sortFromRequest() / ->sortFromRequest('po_sort')
+        \Illuminate\Database\Eloquent\Builder::macro('sortFromRequest', function (string $param = 'sort') {
+            return \App\Support\HeaderSort::apply($this, $param);
+        });
+
         // Behind cPanel / Cloudflare: HTTPS when needed, and subdirectory root from APP_URL
         // (e.g. https://carempireph.com/cedbase). Also detect SCRIPT_NAME (/cedbase/index.php)
         // so redirects never jump to https://carempireph.com/login outside the app folder.

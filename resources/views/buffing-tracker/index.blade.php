@@ -61,14 +61,14 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Date</th>
-                                <th>Vehicle</th>
-                                <th>Staff</th>
-                                <th>Status</th>
-                                <th>Notes</th>
+                                <th data-sort="buffing_date">Date</th>
+                                <th data-sort="vehicle:make">Vehicle</th>
+                                <th data-sort="employee:first_name">Staff</th>
+                                <th data-sort="status">Status</th>
+                                <th data-sort="notes">Notes</th>
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>

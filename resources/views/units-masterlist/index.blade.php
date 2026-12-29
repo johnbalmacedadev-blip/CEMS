@@ -68,20 +68,20 @@
         <div class="card-body p-0">
             @if($units->isNotEmpty())
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th style="width:3rem;">#</th>
-                                <th>Year</th>
-                                <th>Make</th>
-                                <th>Model</th>
-                                <th>Variant</th>
-                                <th>Transmission</th>
-                                <th>Fuel Type</th>
-                                <th class="text-end">Kilometers</th>
-                                <th>Plate Number</th>
-                                <th>Color</th>
-                                <th class="text-end">Price</th>
+                                <th data-sort="list_number" style="width:3rem;">#</th>
+                                <th data-sort="year">Year</th>
+                                <th data-sort="make_model">Make</th>
+                                <th data-sort="vehicle:model">Model</th>
+                                <th data-sort="variant">Variant</th>
+                                <th data-sort="transmission">Transmission</th>
+                                <th data-sort="fuel_type">Fuel Type</th>
+                                <th data-sort="mileage" class="text-end">Kilometers</th>
+                                <th data-sort="plate_number">Plate Number</th>
+                                <th data-sort="vehicle:colour">Color</th>
+                                <th data-sort="price" class="text-end">Price</th>
                                 <th class="text-center" style="width:9rem;">Actions</th>
                             </tr>
                         </thead>

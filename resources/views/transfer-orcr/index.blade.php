@@ -148,30 +148,30 @@
         <div class="card-body p-0">
             @if($records->isNotEmpty())
                 <div class="table-responsive transfer-orcr-drag-scroll" id="transferOrcrTableScroll">
-                    <table class="table table-bordered align-middle mb-0 transfer-orcr-table">
+                    <table data-server-sort class="table table-bordered align-middle mb-0 transfer-orcr-table">
                         <thead class="table-dark">
                             <tr>
-                                <th>BRANCH</th>
-                                <th>DATE</th>
-                                <th>YEAR</th>
-                                <th>MAKE</th>
-                                <th>SERIES</th>
-                                <th>PLATE</th>
-                                <th>TRANSACTION TYPE</th>
-                                <th>REMARK</th>
-                                <th>LTO FILE NO</th>
-                                <th>TRANSFER SOP</th>
-                                <th>TRANSFER OR</th>
-                                <th>OTHERS</th>
-                                <th>PNP CLEARANCE</th>
-                                <th>CONFIRMATION</th>
+                                <th data-sort="branch:name">BRANCH</th>
+                                <th data-sort="date">DATE</th>
+                                <th data-sort="vehicle:year">YEAR</th>
+                                <th data-sort="vehicle:make">MAKE</th>
+                                <th data-sort="vehicle:model">SERIES</th>
+                                <th data-sort="vehicle:plate_number">PLATE</th>
+                                <th data-sort="transaction_type">TRANSACTION TYPE</th>
+                                <th data-sort="remark">REMARK</th>
+                                <th data-sort="lto_file_no">LTO FILE NO</th>
+                                <th data-sort="transfer_sop">TRANSFER SOP</th>
+                                <th data-sort="transfer_or">TRANSFER OR</th>
+                                <th data-sort="others">OTHERS</th>
+                                <th data-sort="pnp_clearance">PNP CLEARANCE</th>
+                                <th data-sort="confirmation">CONFIRMATION</th>
                                 <th>HAND CARRY</th>
-                                <th>RD</th>
-                                <th>RD SOP</th>
-                                <th>RD OR</th>
-                                <th>REMARKS</th>
-                                <th>STATUS</th>
-                                <th>DATE</th>
+                                <th data-sort="rd">RD</th>
+                                <th data-sort="rd_sop">RD SOP</th>
+                                <th data-sort="rd_or">RD OR</th>
+                                <th data-sort="remarks">REMARKS</th>
+                                <th data-sort="status">STATUS</th>
+                                <th data-sort="release_date">DATE</th>
                                 <th>TOTAL</th>
                                 <th class="text-center">Actions</th>
                             </tr>
