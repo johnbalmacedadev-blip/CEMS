@@ -71,7 +71,7 @@
                     <table data-server-sort class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th data-sort="list_number" style="width:3rem;">#</th>
+                                <th style="width:3rem;">#</th>
                                 <th data-sort="year">Year</th>
                                 <th data-sort="make_model">Make</th>
                                 <th data-sort="vehicle:model">Model</th>
@@ -117,7 +117,7 @@
                                         $mlModel = ($unit->vehicle && $unit->vehicle->model) ? $unit->vehicle->model : ($mmParts[1] ?? '');
                                         $mlColour = $unit->vehicle->colour ?? null;
                                     @endphp
-                                    <td class="text-muted">{{ $unit->list_number ?? '—' }}</td>
+                                    <td class="text-muted">{{ $units->firstItem() + $loop->index }}</td>
                                     <td>{{ $unit->year ?: '—' }}</td>
                                     <td><strong>{{ $mlMake ?: '—' }}</strong></td>
                                     <td>{{ $mlModel ?: '—' }}</td>
