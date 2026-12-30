@@ -19,13 +19,13 @@ class GasExpensePoTrackerController extends Controller
         $gasExpenses = $this->gasExpensesQuery($request)
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest('gas_sort')->paginate(15, ['*'], 'gas_page')
+            ->sortFromRequest('gas_sort')->paginate(150, ['*'], 'gas_page')
             ->withQueryString();
 
         $purchaseOrders = $this->purchaseOrdersQuery($request)
             ->orderBy('po_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest('po_sort')->paginate(15, ['*'], 'po_page')
+            ->sortFromRequest('po_sort')->paginate(150, ['*'], 'po_page')
             ->withQueryString();
 
         return view('gas-expense-po-tracker.index', compact('gasExpenses', 'purchaseOrders'));

@@ -195,7 +195,7 @@ class SalesAgentController extends Controller
             ->with('vehicle')
             ->orderByRaw('COALESCE(date_of_payment, date_sent, DATE(created_at)) DESC')
             ->orderByDesc('id')
-            ->sortFromRequest()->paginate(50)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         $listQuery = array_filter([
@@ -239,7 +239,7 @@ class SalesAgentController extends Controller
             });
         }
         
-        $agents = $query->orderBy('created_at', 'desc')->sortFromRequest()->paginate(10);
+        $agents = $query->orderBy('created_at', 'desc')->sortFromRequest()->paginate(150);
         
         // Get counts for each status
         $activeCount = SalesAgent::where('status', 'active')->count();

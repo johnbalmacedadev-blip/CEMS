@@ -61,7 +61,7 @@ class ContractController extends Controller
 
         $contracts = $query->orderBy('start_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest()->paginate(15)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('contracts.index', compact('contracts'));

@@ -39,7 +39,7 @@ class FollowUpDocumentsController extends Controller
         $documents = $query->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('due_date')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest()->paginate(15)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('follow-up-documents.index', compact('documents'));

@@ -54,7 +54,7 @@ class SalesAgentCommissionController extends Controller
         }
 
         $commissions = $query->orderBy('date_sent', 'desc')->orderBy('created_at', 'desc')
-            ->sortFromRequest()->paginate(20)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('sales-agent-commissions.index', compact('commissions'));

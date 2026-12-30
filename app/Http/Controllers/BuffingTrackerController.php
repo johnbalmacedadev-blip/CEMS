@@ -26,7 +26,7 @@ class BuffingTrackerController extends Controller
             $query->where('buffing_date', '<=', $request->date_to);
         }
 
-        $records = $query->orderBy('buffing_date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(15)->withQueryString();
+        $records = $query->orderBy('buffing_date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(150)->withQueryString();
 
         return view('buffing-tracker.index', compact('records'));
     }

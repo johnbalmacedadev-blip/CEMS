@@ -36,7 +36,7 @@ class PayrollController extends Controller
             });
         }
 
-        $employees = $query->orderBy('last_name')->orderBy('first_name')->sortFromRequest()->paginate(15)->withQueryString();
+        $employees = $query->orderBy('last_name')->orderBy('first_name')->sortFromRequest()->paginate(150)->withQueryString();
 
         $activeCount = Employee::where('status', 'active')->count();
         $inactiveCount = Employee::where('status', 'inactive')->count();

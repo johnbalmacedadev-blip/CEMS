@@ -36,7 +36,7 @@ class CarVideoBoostReportController extends Controller
             });
         }
 
-        $ads = $query->orderBy('posted_date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(15)->withQueryString();
+        $ads = $query->orderBy('posted_date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(150)->withQueryString();
 
         return view('car-video-boost-report.index', compact('ads'));
     }

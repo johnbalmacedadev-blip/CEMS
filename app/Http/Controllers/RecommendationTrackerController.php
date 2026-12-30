@@ -75,7 +75,7 @@ class RecommendationTrackerController extends Controller
             });
         }
 
-        $records = $query->orderBy('date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(20)->withQueryString();
+        $records = $query->orderBy('date', 'desc')->orderBy('created_at', 'desc')->sortFromRequest()->paginate(150)->withQueryString();
 
         return view('recommendation-tracker.index', compact('records'));
     }

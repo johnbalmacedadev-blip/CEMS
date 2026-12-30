@@ -30,7 +30,7 @@ class ActivityLogController extends Controller
             $query->where('user_id', auth()->id());
         }
 
-        $logs = $query->paginate(20);
+        $logs = $query->paginate(150);
 
         // Get unique model types for filter
         $modelTypes = ActivityLog::select('model_type')

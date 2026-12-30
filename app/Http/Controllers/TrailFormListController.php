@@ -30,7 +30,7 @@ class TrailFormListController extends Controller
 
         $clients = $query->orderByDesc('inquiry_date')
             ->orderByDesc('created_at')
-            ->sortFromRequest()->paginate(20)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('trail-form-list.index', compact('clients'));

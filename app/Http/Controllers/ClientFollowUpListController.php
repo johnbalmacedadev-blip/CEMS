@@ -47,7 +47,7 @@ class ClientFollowUpListController extends Controller
         $clients = $query->orderByRaw('CASE WHEN date_of_first_inquiry IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('date_of_first_inquiry')
             ->orderByDesc('id')
-            ->sortFromRequest()->paginate(25)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         $executives = ExecutiveAgent::orderBy('name')->get(['id', 'name']);

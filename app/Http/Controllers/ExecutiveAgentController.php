@@ -190,7 +190,7 @@ class ExecutiveAgentController extends Controller
             });
         }
 
-        $leads = $query->sortFromRequest()->paginate(25)->withQueryString();
+        $leads = $query->sortFromRequest()->paginate(150)->withQueryString();
 
         return view('staff-reports.executive-agent-leads', [
             'executive' => $executiveAgent,

@@ -43,7 +43,7 @@ class MechanicTrackerController extends Controller
 
         $records = $query->orderBy('job_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest()->paginate(20)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('mechanic-tracker.index', compact('records'));

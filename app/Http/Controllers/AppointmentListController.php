@@ -39,7 +39,7 @@ class AppointmentListController extends Controller
             ->orderBy('date_of_visit', 'desc')
             ->orderBy('date_added_to_schedule', 'desc')
             ->orderBy('created_at', 'desc')
-            ->sortFromRequest()->paginate(15)
+            ->sortFromRequest()->paginate(150)
             ->withQueryString();
 
         return view('appointment-list.index', compact('appointments'));
